@@ -28,6 +28,8 @@ import {
   RefreshCw,
   AlertTriangle,
   FileCheck,
+  Star,
+  Layers,
 } from 'lucide-react';
 
 export const AdminPage: React.FC = () => {
@@ -95,6 +97,22 @@ export const AdminPage: React.FC = () => {
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessingImage, setIsProcessingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Multiple Gallery Images State
+  interface GalleryItem {
+    id: string;
+    url: string;
+    name: string;
+    width?: number;
+    height?: number;
+    isSquare?: boolean;
+    sizeFormatted?: string;
+  }
+  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
+  const [galleryUrlInput, setGalleryUrlInput] = useState('');
+  const [showGalleryUrlInput, setShowGalleryUrlInput] = useState(false);
+  const [isUploadingGallery, setIsUploadingGallery] = useState(false);
+  const galleryFileInputRef = useRef<HTMLInputElement>(null);
 
   // Read dimensions & file data
   const handleImageFile = async (file: File) => {
@@ -199,6 +217,186 @@ export const AdminPage: React.FC = () => {
     img.src = uploadedImagePreview;
   };
 
+  // Handle multiple files for product gallery
+  const handleGalleryFiles = async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
+
+    setIsUploadingGallery(true);
+
+    for (const file of files) {
+      if (!file.type.startsWith('image/')) continue;
+      if (file.size > 5 * 1024 * 1024) continue;
+
+      const sizeInKb = (file.size / 1024).toFixed(1);
+      const sizeFormatted = file.size > 1024 * 1024 ? `${(file.size / (1024 * 1024)).toFixed(2)} MB` : `${sizeInKb} KB`;
+
+      await new Promise<void>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const dataUrl = e.target?.result as string;
+          const img = new Image();
+          img.onload = async () => {
+            const width = img.naturalWidth;
+            const height = img.naturalHeight;
+            const isSquare = Math.abs(width - height) <= 2;
+
+            let finalUrl = dataUrl;
+            try {
+              const uploaded = await api.products.uploadImage(file);
+              if (uploaded && uploaded.url) {
+                finalUrl = uploaded.url;
+              }
+            } catch {
+              // local fallback
+            }
+
+            setGalleryItems((prev) => [
+              ...prev,
+              {
+                id: `${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+                url: finalUrl,
+                name: file.name,
+                width,
+                height,
+                isSquare,
+                sizeFormatted,
+              },
+            ]);
+            resolve();
+          };
+          img.src = dataUrl;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    setIsUploadingGallery(false);
+  };
+
+  const addGalleryFromUrl = (url: string) => {
+    if (!url.trim()) return;
+    const cleanUrl = url.trim();
+    const img = new Image();
+    img.onload = () => {
+      setGalleryItems((prev) => [
+        ...prev,
+        {
+          id: `${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+          url: cleanUrl,
+          name: 'Web Image',
+          width: img.naturalWidth,
+          height: img.naturalHeight,
+          isSquare: Math.abs(img.naturalWidth - img.naturalHeight) <= 2,
+          sizeFormatted: 'URL',
+        },
+      ]);
+      setGalleryUrlInput('');
+      setShowGalleryUrlInput(false);
+    };
+    img.onerror = () => {
+      setGalleryItems((prev) => [
+        ...prev,
+        {
+          id: `${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+          url: cleanUrl,
+          name: 'Web Image',
+          isSquare: true,
+          sizeFormatted: 'URL',
+        },
+      ]);
+      setGalleryUrlInput('');
+      setShowGalleryUrlInput(false);
+    };
+    img.src = cleanUrl;
+  };
+
+  const removeGalleryItem = (id: string) => {
+    setGalleryItems((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const makeCover = (id: string) => {
+    const item = galleryItems.find((g) => g.id === id);
+    if (!item) return;
+
+    const currentCover = uploadedImagePreview;
+    const currentCoverMeta = imageMeta;
+
+    setNewProd((prev) => ({ ...prev, image: item.url }));
+    setUploadedImagePreview(item.url);
+    if (item.width && item.height) {
+      setImageMeta({
+        width: item.width,
+        height: item.height,
+        aspectRatio: item.isSquare ? '1:1 Square' : `${item.width}:${item.height}`,
+        isSquare: !!item.isSquare,
+        sizeFormatted: item.sizeFormatted || 'Cover Image',
+        fileName: item.name,
+      });
+    }
+
+    setGalleryItems((prev) =>
+      prev.map((g) =>
+        g.id === id
+          ? {
+              id: g.id,
+              url: currentCover,
+              name: currentCoverMeta?.fileName || 'Previous Cover',
+              width: currentCoverMeta?.width,
+              height: currentCoverMeta?.height,
+              isSquare: currentCoverMeta?.isSquare,
+              sizeFormatted: currentCoverMeta?.sizeFormatted,
+            }
+          : g
+      )
+    );
+  };
+
+  const autoSquareGalleryItem = (id: string) => {
+    const item = galleryItems.find((g) => g.id === id);
+    if (!item) return;
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const targetSize = 800;
+      canvas.width = targetSize;
+      canvas.height = targetSize;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, targetSize, targetSize);
+
+      const maxDim = 720;
+      const scale = Math.min(maxDim / img.naturalWidth, maxDim / img.naturalHeight);
+      const drawWidth = img.naturalWidth * scale;
+      const drawHeight = img.naturalHeight * scale;
+      const offsetX = (targetSize - drawWidth) / 2;
+      const offsetY = (targetSize - drawHeight) / 2;
+
+      ctx.drawImage(img, offsetX, offsetY, drawWidth, drawHeight);
+      const squaredDataUrl = canvas.toDataURL('image/png', 0.95);
+
+      setGalleryItems((prev) =>
+        prev.map((g) =>
+          g.id === id
+            ? {
+                ...g,
+                url: squaredDataUrl,
+                width: 800,
+                height: 800,
+                isSquare: true,
+                sizeFormatted: 'Optimized 800×800',
+              }
+            : g
+        )
+      );
+    };
+    img.src = item.url;
+  };
+
   if (!isAdmin) {
     return (
       <div className="max-w-md mx-auto px-4 py-20 text-center space-y-6">
@@ -242,6 +440,11 @@ export const AdminPage: React.FC = () => {
     e.preventDefault();
     if (!newProd.name || !newProd.price) return;
 
+    const primary = newProd.image || '/products/abib-glutathiosome-dark-spot-pad.jpg';
+    const allGallery = Array.from(
+      new Set([primary, ...galleryItems.map((g) => g.url)].filter(Boolean))
+    );
+
     await addProduct({
       name: newProd.name,
       subTitle: newProd.subTitle || 'Clinical formulation',
@@ -252,8 +455,8 @@ export const AdminPage: React.FC = () => {
       reviewCount: 1,
       volume: newProd.volume || '50ml',
       tag: (newProd.tag as any) || 'New',
-      image: newProd.image || '/products/abib-glutathiosome-dark-spot-pad.jpg',
-      gallery: [newProd.image || '/products/abib-glutathiosome-dark-spot-pad.jpg'],
+      image: primary,
+      gallery: allGallery,
       description: newProd.description || 'Authentic K-Beauty formulation.',
       shortDescription: newProd.shortDescription || newProd.subTitle || '',
       keyBenefits: ['Original imported formulation', 'Clinically verified'],
@@ -267,6 +470,9 @@ export const AdminPage: React.FC = () => {
     });
 
     setIsAddProductOpen(false);
+    setGalleryItems([]);
+    setGalleryUrlInput('');
+    setShowGalleryUrlInput(false);
     setNewProd({
       name: '',
       subTitle: '',
@@ -537,11 +743,21 @@ export const AdminPage: React.FC = () => {
                   <tr key={p.id} className="hover:bg-[#FDF7F8] transition-colors">
                     <td className="py-3">
                       <div className="flex items-center space-x-3">
-                        <img
-                          src={p.image}
-                          alt={p.name}
-                          className="w-10 h-10 object-contain rounded-xl bg-[#FDF7F8] border border-[#EED9DF] p-1"
-                        />
+                        <div className="relative shrink-0">
+                          <img
+                            src={p.image}
+                            alt={p.name}
+                            className="w-10 h-10 object-contain rounded-xl bg-[#FDF7F8] border border-[#EED9DF] p-1"
+                          />
+                          {p.gallery && p.gallery.length > 1 && (
+                            <span
+                              className="absolute -bottom-1 -right-1 px-1.5 py-0.2 rounded-full bg-[#701A33] text-white text-[9px] font-bold shadow-xs"
+                              title={`${p.gallery.length} photos in gallery`}
+                            >
+                              {p.gallery.length}
+                            </span>
+                          )}
+                        </div>
                         <div className="max-w-xs">
                           <span className="font-semibold text-[#1E0A12] block truncate">
                             {p.name}
@@ -549,6 +765,11 @@ export const AdminPage: React.FC = () => {
                           <span className="text-[11px] text-[#7A646E] block truncate">
                             {p.subTitle}
                           </span>
+                          {p.gallery && p.gallery.length > 1 && (
+                            <span className="text-[9px] text-[#701A33] font-medium block">
+                              📸 {p.gallery.length} photos in formulation gallery
+                            </span>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -716,14 +937,27 @@ export const AdminPage: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             className="fixed inset-0 bg-black/50 backdrop-blur-xs"
-            onClick={() => setIsAddProductOpen(false)}
+            onClick={() => {
+              setIsAddProductOpen(false);
+              setGalleryItems([]);
+              setGalleryUrlInput('');
+              setShowGalleryUrlInput(false);
+            }}
           />
           <div className="relative w-full max-w-lg bg-white rounded-3xl p-6 shadow-2xl border border-[#EED9DF] z-10 max-h-[90vh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-[#F2E1E6]">
               <h3 className="font-serif text-lg font-bold text-[#1E0A12]">
                 Add Formulation to Catalog
               </h3>
-              <button onClick={() => setIsAddProductOpen(false)} className="text-gray-400 hover:text-black">
+              <button
+                onClick={() => {
+                  setIsAddProductOpen(false);
+                  setGalleryItems([]);
+                  setGalleryUrlInput('');
+                  setShowGalleryUrlInput(false);
+                }}
+                className="text-gray-400 hover:text-black cursor-pointer"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -999,11 +1233,176 @@ export const AdminPage: React.FC = () => {
                 )}
               </div>
 
+              {/* SECTION: MULTIPLE GALLERY IMAGES */}
+              <div className="space-y-2.5 pt-3 border-t border-[#F2E1E6]">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#55424B]">
+                      Additional Product Gallery Photos
+                    </label>
+                    <p className="text-[10px] text-[#7A646E]">
+                      Add texture swatches, packaging details, ingredients & alternative angles ({galleryItems.length} added)
+                    </p>
+                  </div>
+
+                  <div className="flex items-center space-x-1.5">
+                    <button
+                      type="button"
+                      onClick={() => galleryFileInputRef.current?.click()}
+                      disabled={isUploadingGallery}
+                      className="px-2.5 py-1 rounded-full bg-[#FAF0F3] hover:bg-[#F7DCE3] border border-[#E8BEC5] text-[10px] font-bold text-[#701A33] transition-colors flex items-center space-x-1 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>{isUploadingGallery ? 'Uploading...' : 'Upload Photos'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowGalleryUrlInput((prev) => !prev)}
+                      className="px-2.5 py-1 rounded-full border border-[#E8BEC5] hover:border-[#701A33] text-[10px] font-semibold text-[#55424B] hover:text-[#701A33] transition-colors cursor-pointer"
+                    >
+                      {showGalleryUrlInput ? 'Close' : 'Add URL'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Hidden Multi-file input */}
+                <input
+                  ref={galleryFileInputRef}
+                  type="file"
+                  multiple
+                  accept="image/png, image/jpeg, image/jpg, image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files.length > 0) {
+                      handleGalleryFiles(e.target.files);
+                    }
+                  }}
+                />
+
+                {/* Optional URL input row */}
+                {showGalleryUrlInput && (
+                  <div className="flex items-center space-x-2 p-2 bg-[#FAF0F3] rounded-xl border border-[#E8BEC5]">
+                    <input
+                      type="text"
+                      value={galleryUrlInput}
+                      onChange={(e) => setGalleryUrlInput(e.target.value)}
+                      placeholder="Paste image URL (https://...)"
+                      className="flex-1 bg-white border border-[#EED9DF] rounded-lg px-2.5 py-1.5 text-xs text-[#1E0A12]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => addGalleryFromUrl(galleryUrlInput)}
+                      className="px-3 py-1.5 rounded-lg bg-[#701A33] text-white text-[11px] font-bold hover:bg-[#520B1E] cursor-pointer"
+                    >
+                      Add
+                    </button>
+                  </div>
+                )}
+
+                {/* Gallery Items Grid / List */}
+                {galleryItems.length > 0 ? (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-48 overflow-y-auto p-1 bg-[#FDF7F8] rounded-2xl border border-[#EED9DF]">
+                      {galleryItems.map((item, idx) => (
+                        <div
+                          key={item.id}
+                          className="group relative bg-white rounded-xl border border-[#EED9DF] p-2 shadow-2xs hover:shadow-xs transition-all space-y-1.5"
+                        >
+                          <div className="relative aspect-square w-full rounded-lg bg-[#FDF7F8] overflow-hidden border border-[#F2E1E6] flex items-center justify-center">
+                            <img
+                              src={item.url}
+                              alt={`Gallery ${idx + 1}`}
+                              className="w-full h-full object-contain"
+                            />
+                            <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-md bg-black/60 text-white text-[9px] font-mono font-bold backdrop-blur-xs">
+                              #{idx + 1}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => removeGalleryItem(item.id)}
+                              className="absolute top-1 right-1 w-5 h-5 rounded-md bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center shadow-xs transition-colors cursor-pointer"
+                              title="Delete photo from formulation"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+
+                          <div className="space-y-1">
+                            <span className="text-[10px] font-medium text-[#1E0A12] block truncate" title={item.name}>
+                              {item.name}
+                            </span>
+
+                            <div className="flex items-center justify-between text-[9px]">
+                              {item.isSquare ? (
+                                <span className="text-emerald-700 font-semibold flex items-center space-x-0.5">
+                                  <Check className="w-2.5 h-2.5" />
+                                  <span>1:1 Square</span>
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => autoSquareGalleryItem(item.id)}
+                                  className="text-[#701A33] font-bold hover:underline flex items-center space-x-0.5 cursor-pointer"
+                                  title="Auto-Square to 1:1 format"
+                                >
+                                  <RefreshCw className="w-2.5 h-2.5" />
+                                  <span>⚡ Square</span>
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => makeCover(item.id)}
+                                className="text-[#701A33] hover:text-[#520B1E] font-bold inline-flex items-center space-x-0.5 cursor-pointer"
+                                title="Set as primary catalog cover photo"
+                              >
+                                <Star className="w-2.5 h-2.5 fill-[#701A33]" />
+                                <span>Cover</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center justify-between px-2 py-1 bg-white rounded-xl border border-[#EED9DF] text-[10px]">
+                      <span className="text-[#55424B]">
+                        Total Views: <strong>1 Cover Photo + {galleryItems.length} Gallery Photos = {galleryItems.length + 1} Visible on Store</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => galleryFileInputRef.current?.click()}
+                        className="text-[#701A33] font-bold hover:underline cursor-pointer"
+                      >
+                        + Add More
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    onClick={() => galleryFileInputRef.current?.click()}
+                    className="p-3 bg-[#FDF7F8] rounded-xl border border-dashed border-[#E8BEC5] text-center cursor-pointer hover:border-[#701A33] transition-colors"
+                  >
+                    <p className="text-[11px] font-medium text-[#7A646E]">
+                      Click here to select multiple photos at once, or use the <strong>Upload Photos</strong> button above.
+                    </p>
+                    <p className="text-[10px] text-[#A08894] mt-0.5">
+                      Recommended 800×800 1:1 ratio. You can swap any photo to be the primary cover at any time.
+                    </p>
+                  </div>
+                )}
+              </div>
+
               <div className="flex justify-end space-x-2 pt-3">
                 <button
                   type="button"
-                  onClick={() => setIsAddProductOpen(false)}
-                  className="px-4 py-2 rounded-full border border-gray-200 text-xs font-semibold"
+                  onClick={() => {
+                    setIsAddProductOpen(false);
+                    setGalleryItems([]);
+                    setGalleryUrlInput('');
+                    setShowGalleryUrlInput(false);
+                  }}
+                  className="px-4 py-2 rounded-full border border-gray-200 text-xs font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>

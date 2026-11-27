@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
+import { useShop } from '../context/ShopContext';
 
 interface ProductDetailPageProps {
   onOpenCheckoutModal?: () => void;
@@ -29,12 +30,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
   const navigate = useNavigate();
   const { addToCart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
+  const { products } = useShop();
 
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState<'benefits' | 'ingredients' | 'usage' | 'clinical'>('benefits');
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
 
-  const product = PRODUCTS.find((p) => p.id === id);
+  const product = products.find((p) => p.id === id);
 
   if (!product) {
     return (
@@ -52,10 +54,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
   }
 
   const isFav = isInWishlist(product.id);
-  const images = product.gallery && product.gallery.length > 0 ? [product.image, ...product.gallery] : [product.image];
+  const images = Array.from(new Set([product.image, ...(product.gallery || [])].filter(Boolean)));
 
   // Related products from same category or random
-  const relatedProducts = PRODUCTS.filter((p) => p.id !== product.id && p.category === product.category).slice(0, 4);
+  const relatedProducts = products.filter((p) => p.id !== product.id && p.category === product.category).slice(0, 4);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
