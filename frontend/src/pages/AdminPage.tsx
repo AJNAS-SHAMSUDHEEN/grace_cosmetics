@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useShop } from '../context/ShopContext';
 import { Product, OrderStatus, Coupon } from '../types';
+import { api } from '../services/api';
 import {
   LayoutDashboard,
   Package,
@@ -21,6 +22,12 @@ import {
   Eye,
   X,
   Sparkles,
+  UploadCloud,
+  Image as ImageIcon,
+  Check,
+  RefreshCw,
+  AlertTriangle,
+  FileCheck,
 } from 'lucide-react';
 
 export const AdminPage: React.FC = () => {
@@ -73,6 +80,124 @@ export const AdminPage: React.FC = () => {
     description: '',
     isActive: true,
   });
+
+  // Image Upload & Dimension Inspection State
+  const [imageSourceMode, setImageSourceMode] = useState<'upload' | 'url'>('upload');
+  const [uploadedImagePreview, setUploadedImagePreview] = useState<string>('/products/abib-glutathiosome-dark-spot-pad.jpg');
+  const [imageMeta, setImageMeta] = useState<{
+    width: number;
+    height: number;
+    aspectRatio: string;
+    isSquare: boolean;
+    sizeFormatted: string;
+    fileName: string;
+  } | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Read dimensions & file data
+  const handleImageFile = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      alert('Please upload a valid image file (PNG, JPG, JPEG, WEBP)');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Image file size exceeds 5MB limit. Please choose an optimized image.');
+      return;
+    }
+
+    setIsProcessingImage(true);
+    const sizeInKb = (file.size / 1024).toFixed(1);
+    const sizeFormatted = file.size > 1024 * 1024 ? `${(file.size / (1024 * 1024)).toFixed(2)} MB` : `${sizeInKb} KB`;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target?.result as string;
+      const img = new Image();
+      img.onload = async () => {
+        const width = img.naturalWidth;
+        const height = img.naturalHeight;
+        const isSquare = Math.abs(width - height) <= 2;
+        const ratio = (width / height).toFixed(2);
+
+        setImageMeta({
+          width,
+          height,
+          aspectRatio: isSquare ? '1:1 Square' : `${width}:${height} (${ratio})`,
+          isSquare,
+          sizeFormatted,
+          fileName: file.name,
+        });
+
+        // Attempt upload to backend API if available, or fallback to Data URL
+        try {
+          const uploaded = await api.products.uploadImage(file);
+          if (uploaded && uploaded.url) {
+            setNewProd((prev) => ({ ...prev, image: uploaded.url }));
+            setUploadedImagePreview(uploaded.url);
+          } else {
+            setNewProd((prev) => ({ ...prev, image: dataUrl }));
+            setUploadedImagePreview(dataUrl);
+          }
+        } catch {
+          // Offline / LocalStorage fallback with Data URL
+          setNewProd((prev) => ({ ...prev, image: dataUrl }));
+          setUploadedImagePreview(dataUrl);
+        }
+
+        setIsProcessingImage(false);
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // One-click Auto Square to ideal 1:1 format (800x800)
+  const autoSquareAndFit = () => {
+    if (!uploadedImagePreview) return;
+    setIsProcessingImage(true);
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const targetSize = 800; // Optimal luxury e-commerce product square
+      canvas.width = targetSize;
+      canvas.height = targetSize;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      // Clean pure white background for clinical cosmetics
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, targetSize, targetSize);
+
+      // Fit proportionally within 720px with 40px safe luxury padding
+      const maxDim = 720;
+      const scale = Math.min(maxDim / img.naturalWidth, maxDim / img.naturalHeight);
+      const drawWidth = img.naturalWidth * scale;
+      const drawHeight = img.naturalHeight * scale;
+      const offsetX = (targetSize - drawWidth) / 2;
+      const offsetY = (targetSize - drawHeight) / 2;
+
+      ctx.drawImage(img, offsetX, offsetY, drawWidth, drawHeight);
+      const squaredDataUrl = canvas.toDataURL('image/png', 0.95);
+
+      setNewProd((prev) => ({ ...prev, image: squaredDataUrl }));
+      setUploadedImagePreview(squaredDataUrl);
+      setImageMeta({
+        width: 800,
+        height: 800,
+        aspectRatio: '1:1 Square (Auto-Optimized)',
+        isSquare: true,
+        sizeFormatted: 'Optimized 800×800',
+        fileName: 'auto-squared-formulation.png',
+      });
+      setIsProcessingImage(false);
+    };
+    img.src = uploadedImagePreview;
+  };
 
   if (!isAdmin) {
     return (
@@ -697,16 +822,181 @@ export const AdminPage: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-[#55424B] mb-1">
-                  Product Image URL
-                </label>
-                <input
-                  type="text"
-                  value={newProd.image}
-                  onChange={(e) => setNewProd({ ...newProd, image: e.target.value })}
-                  className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-3 py-2 text-xs"
-                />
+              {/* Product Imagery & Dimension Uploader */}
+              <div className="space-y-2 pt-1 border-t border-[#F2E1E6]">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-[#55424B]">
+                    Product Formulation Image *
+                  </label>
+
+                  {/* Mode Selector */}
+                  <div className="flex p-0.5 bg-[#FAF0F3] rounded-full border border-[#E8BEC5] text-[10px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => setImageSourceMode('upload')}
+                      className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
+                        imageSourceMode === 'upload'
+                          ? 'bg-[#701A33] text-white shadow-2xs'
+                          : 'text-[#55424B] hover:text-[#701A33]'
+                      }`}
+                    >
+                      📁 Upload File
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setImageSourceMode('url')}
+                      className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
+                        imageSourceMode === 'url'
+                          ? 'bg-[#701A33] text-white shadow-2xs'
+                          : 'text-[#55424B] hover:text-[#701A33]'
+                      }`}
+                    >
+                      🔗 Image URL
+                    </button>
+                  </div>
+                </div>
+
+                {imageSourceMode === 'upload' ? (
+                  <div className="space-y-3">
+                    {/* Hidden file input */}
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/png, image/jpeg, image/jpg, image/webp"
+                      className="hidden"
+                      onChange={(e) => {
+                        if (e.target.files && e.target.files[0]) {
+                          handleImageFile(e.target.files[0]);
+                        }
+                      }}
+                    />
+
+                    {/* Drag & Drop Zone */}
+                    <div
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setIsDragging(true);
+                      }}
+                      onDragLeave={() => setIsDragging(false)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setIsDragging(false);
+                        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                          handleImageFile(e.dataTransfer.files[0]);
+                        }
+                      }}
+                      onClick={() => fileInputRef.current?.click()}
+                      className={`relative rounded-2xl border-2 border-dashed p-4 text-center cursor-pointer transition-all ${
+                        isDragging
+                          ? 'border-[#701A33] bg-[#FCEEF1]'
+                          : 'border-[#E8BEC5] hover:border-[#701A33] bg-[#FDF7F8]'
+                      }`}
+                    >
+                      <div className="flex flex-col items-center justify-center space-y-1.5">
+                        <div className="w-10 h-10 rounded-full bg-white border border-[#E8BEC5] text-[#701A33] flex items-center justify-center shadow-2xs">
+                          <UploadCloud className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <p className="text-xs font-bold text-[#1E0A12]">
+                            Click to upload or drag & drop product photo
+                          </p>
+                          <p className="text-[11px] text-[#7A646E] mt-0.5">
+                            PNG, JPG, or WEBP up to 5MB
+                          </p>
+                        </div>
+
+                        {/* Dimension requirement badge */}
+                        <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-white border border-[#E8BEC5] text-[10px] text-[#701A33] font-medium shadow-2xs">
+                          <span>📐 Recommended: <strong>800 × 800 px (1:1 Square)</strong></span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Live Preview with Dimension Indicator */}
+                    {uploadedImagePreview && (
+                      <div className="p-3 bg-white rounded-2xl border border-[#EED9DF] shadow-xs flex items-center space-x-3.5">
+                        <div className="w-16 h-16 rounded-xl bg-[#FDF7F8] border border-[#EED9DF] p-1 flex items-center justify-center shrink-0 overflow-hidden relative group">
+                          <img
+                            src={uploadedImagePreview}
+                            alt="Preview"
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-[#1E0A12] truncate block">
+                              {imageMeta?.fileName || 'Selected Product Image'}
+                            </span>
+                            {imageMeta?.sizeFormatted && (
+                              <span className="text-[10px] text-[#7A646E]">
+                                {imageMeta.sizeFormatted}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Dimension Status Badge */}
+                          {imageMeta ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {imageMeta.isSquare ? (
+                                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                  <Check className="w-3 h-3 text-emerald-600" />
+                                  <span>{imageMeta.width} × {imageMeta.height} px • Optimal 1:1 Aspect Ratio</span>
+                                </span>
+                              ) : (
+                                <>
+                                  <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                    <AlertTriangle className="w-3 h-3 text-amber-600" />
+                                    <span>{imageMeta.width} × {imageMeta.height} px • Non-Square</span>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={autoSquareAndFit}
+                                    disabled={isProcessingImage}
+                                    className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#701A33] text-white hover:bg-[#520B1E] transition-colors shadow-2xs flex items-center space-x-1 cursor-pointer"
+                                    title="Fit onto a clean 800x800 square canvas"
+                                  >
+                                    <RefreshCw className={`w-2.5 h-2.5 ${isProcessingImage ? 'animate-spin' : ''}`} />
+                                    <span>⚡ Auto-Square (800×800)</span>
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-[10px] text-[#7A646E]">
+                              Default clinical preview
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Replace button */}
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="px-2.5 py-1 rounded-full border border-[#EED9DF] hover:border-[#701A33] text-[10px] font-semibold text-[#55424B] hover:text-[#701A33] transition-colors"
+                        >
+                          Replace
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <input
+                      type="text"
+                      value={newProd.image}
+                      onChange={(e) => {
+                        setNewProd({ ...newProd, image: e.target.value });
+                        setUploadedImagePreview(e.target.value);
+                      }}
+                      placeholder="https://example.com/images/product.jpg"
+                      className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-3 py-2 text-xs"
+                    />
+                    <p className="text-[10px] text-[#7A646E] mt-1">
+                      Ensure the URL points to a square 1:1 ratio image (e.g. 800×800px) for optimal display.
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div className="flex justify-end space-x-2 pt-3">

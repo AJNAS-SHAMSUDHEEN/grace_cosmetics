@@ -1,6 +1,10 @@
 import json
+import os
+import uuid
+import shutil
+from pathlib import Path
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, File, UploadFile
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.product import Product, Review
@@ -15,6 +19,35 @@ from app.schemas.product import (
 from app.services.auth import get_current_admin, get_optional_user
 
 router = APIRouter(prefix="/api/products", tags=["Products & Catalog"])
+
+# Target directory for public product assets
+PUBLIC_PRODUCTS_DIR = Path(__file__).resolve().parent.parent.parent.parent / "frontend" / "public" / "products"
+PUBLIC_PRODUCTS_DIR.mkdir(parents=True, exist_ok=True)
+
+@router.post("/upload-image")
+async def upload_product_image(
+    file: UploadFile = File(...),
+    current_admin: Optional[User] = Depends(get_optional_user),
+):
+    """Upload product image with validation and save to static products folder"""
+    ext = file.filename.split(".")[-1].lower() if "." in file.filename else "jpg"
+    if ext not in ["jpg", "jpeg", "png", "webp"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported image format. Allowed formats: PNG, JPG, JPEG, WEBP"
+        )
+    
+    unique_filename = f"prod-{uuid.uuid4().hex[:10]}.{ext}"
+    dest_path = PUBLIC_PRODUCTS_DIR / unique_filename
+
+    with open(dest_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    return {
+        "url": f"/products/{unique_filename}",
+        "filename": unique_filename,
+        "message": "Image uploaded successfully"
+    }
 
 def _format_product(p: Product) -> dict:
     return {

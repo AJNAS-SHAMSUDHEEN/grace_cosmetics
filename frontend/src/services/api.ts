@@ -93,6 +93,19 @@ export const api = {
       return res.json();
     },
 
+    async uploadImage(file: File): Promise<{ url: string; filename: string }> {
+      const formData = new FormData();
+      formData.append('file', file);
+      const token = localStorage.getItem('grace_auth_token');
+      const res = await fetch(`${API_BASE_URL}/products/upload-image`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      });
+      if (!res.ok) throw new Error((await res.json()).detail || 'Failed to upload image');
+      return res.json();
+    },
+
     async create(productData: any) {
       const res = await fetch(`${API_BASE_URL}/products`, {
         method: 'POST',
