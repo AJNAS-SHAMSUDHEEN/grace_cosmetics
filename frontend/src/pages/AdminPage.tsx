@@ -1,4 +1,4 @@
-﻿import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useShop } from '../context/ShopContext';
 import { Product, OrderStatus, Coupon } from '../types';
@@ -30,7 +30,16 @@ import {
   FileCheck,
   Star,
   Layers,
+  FolderOpen,
+  FileSpreadsheet,
+  Camera,
 } from 'lucide-react';
+
+interface StoredMediaFile {
+  filename: string;
+  url: string;
+  size_kb: number;
+}
 
 export const AdminPage: React.FC = () => {
   const { user, isAdmin, loginAsDemoAdmin } = useAuth();
@@ -39,6 +48,8 @@ export const AdminPage: React.FC = () => {
     orders,
     coupons,
     addProduct,
+    updateProduct,
+    bulkImportProducts,
     deleteProduct,
     toggleStock,
     updateOrderStatus,
@@ -47,14 +58,26 @@ export const AdminPage: React.FC = () => {
     analytics,
   } = useShop();
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'products' | 'orders' | 'coupons'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'products' | 'photos' | 'orders' | 'coupons'>('dashboard');
 
   // Search in products & orders
   const [productSearch, setProductSearch] = useState('');
   const [orderSearch, setOrderSearch] = useState('');
 
-  // Add Product Modal
+  // Photo Session state
+  const [photoFilter, setPhotoFilter] = useState<'all' | 'missing' | 'ready'>('missing');
+  const [photoBrandFilter, setPhotoBrandFilter] = useState<string>('All');
+  const [photoSearch, setPhotoSearch] = useState('');
+  const [mediaLibrary, setMediaLibrary] = useState<StoredMediaFile[]>([]);
+  const [mediaFolderPath, setMediaFolderPath] = useState<string>('frontend/public/products/');
+  const [isScanningMedia, setIsScanningMedia] = useState(false);
+  const [activeFolderPickerProdId, setActiveFolderPickerProdId] = useState<string | null>(null);
+  const [uploadingForProdId, setUploadingForProdId] = useState<string | null>(null);
+  const csvImportInputRef = useRef<HTMLInputElement>(null);
+
+  // Add / Edit Product Modal
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [newProd, setNewProd] = useState<Partial<Product>>({
     name: '',
     subTitle: '',
@@ -436,6 +459,225 @@ export const AdminPage: React.FC = () => {
       o.customerEmail.toLowerCase().includes(orderSearch.toLowerCase())
   );
 
+  const isPlaceholderImage = (imgUrl: string) =>
+    !imgUrl || imgUrl.includes('placeholder-');
+
+  const scanStoredMediaLibrary = async () => {
+    setIsScanningMedia(true);
+    try {
+      const res = await api.products.getMediaLibrary();
+      setMediaLibrary(res.files || []);
+      if (res.storage_folder) setMediaFolderPath(res.storage_folder);
+    } catch {
+      // Fallback list of known bundled assets when offline
+      setMediaLibrary([
+        { filename: 'abib-glutathiosome-dark-spot-pad.jpg', url: '/products/abib-glutathiosome-dark-spot-pad.jpg', size_kb: 45 },
+        { filename: 'abib-glutathiosome-dark-spot-serum.jpg', url: '/products/abib-glutathiosome-dark-spot-serum.jpg', size_kb: 42 },
+        { filename: 'abib-flawless-glow-routine.jpg', url: '/products/abib-flawless-glow-routine.jpg', size_kb: 54 },
+        { filename: 'abib-heartleaf-teca-capsule-serum.jpg', url: '/products/abib-heartleaf-teca-capsule-serum.jpg', size_kb: 38 },
+        { filename: 'abib-glutathiosome-pad-exosome.jpg', url: '/products/abib-glutathiosome-pad-exosome.jpg', size_kb: 49 },
+      ]);
+    } finally {
+      setIsScanningMedia(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'photos' || activeFolderPickerProdId) {
+      scanStoredMediaLibrary();
+    }
+  }, [activeTab, activeFolderPickerProdId]);
+
+  const openEditProductModal = (prod: Product) => {
+    setEditingProductId(prod.id);
+    setNewProd({
+      name: prod.name,
+      subTitle: prod.subTitle,
+      category: prod.category,
+      price: prod.price,
+      originalPrice: prod.originalPrice,
+      volume: prod.volume,
+      tag: prod.tag || 'New',
+      image: prod.image,
+      description: prod.description,
+      shortDescription: prod.shortDescription,
+      inStock: prod.inStock !== false,
+      stockCount: prod.stockCount ?? 50,
+    });
+    setUploadedImagePreview(prod.image);
+    setImageMeta(null);
+    const extras = (prod.gallery || []).filter((u) => u && u !== prod.image);
+    setGalleryItems(
+      extras.map((url, i) => ({
+        id: `existing-${i}-${Date.now()}`,
+        url,
+        name: url.split('/').pop() || `Photo ${i + 1}`,
+        isSquare: true,
+      }))
+    );
+    setIsAddProductOpen(true);
+  };
+
+  // Direct upload handler for a product inside Photo Session
+  const handleSessionUploadForProduct = async (
+    product: Product,
+    files: FileList | File[],
+    mode: 'cover' | 'gallery'
+  ) => {
+    const validFiles = Array.from(files).filter(
+      (f) => f.type.startsWith('image/') && f.size <= 5 * 1024 * 1024
+    );
+    if (validFiles.length === 0) return;
+
+    setUploadingForProdId(product.id);
+    const uploadedUrls: string[] = [];
+
+    for (const file of validFiles) {
+      const dataUrl = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => resolve((ev.target?.result as string) || '');
+        reader.readAsDataURL(file);
+      });
+
+      let finalUrl = dataUrl;
+      try {
+        const res = await api.products.uploadImage(file, product.id);
+        if (res?.url) finalUrl = res.url;
+      } catch {
+        // Offline Data URL fallback
+      }
+      if (finalUrl) uploadedUrls.push(finalUrl);
+    }
+
+    if (uploadedUrls.length > 0) {
+      const currentGallery = (product.gallery || []).filter((u) => !isPlaceholderImage(u));
+      if (mode === 'cover') {
+        const newCover = uploadedUrls[0];
+        const rest = uploadedUrls.slice(1);
+        const mergedGallery = Array.from(new Set([newCover, ...rest, ...currentGallery]));
+        await updateProduct(product.id, {
+          image: newCover,
+          gallery: mergedGallery,
+        });
+      } else {
+        const currentCover = isPlaceholderImage(product.image) ? uploadedUrls[0] : product.image;
+        const mergedGallery = Array.from(new Set([currentCover, ...currentGallery, ...uploadedUrls]));
+        await updateProduct(product.id, {
+          image: currentCover,
+          gallery: mergedGallery,
+        });
+      }
+      scanStoredMediaLibrary();
+    }
+
+    setUploadingForProdId(null);
+  };
+
+  // Bulk Excel / CSV Importer
+  const handleCsvFileImport = async (file: File) => {
+    const text = await file.text();
+    const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    // Simple RFC-4180 aware CSV line parser
+    const parseCsv = (raw: string): string[][] => {
+      const result: string[][] = [];
+      let row: string[] = [];
+      let field = '';
+      let inQuotes = false;
+      for (let i = 0; i < raw.length; i++) {
+        const ch = raw[i];
+        const next = raw[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            field += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            row.push(field);
+            field = '';
+          } else if (ch === '\n' || ch === '\r') {
+            if (ch === '\r' && next === '\n') i++;
+            row.push(field);
+            result.push(row);
+            row = [];
+            field = '';
+          } else {
+            field += ch;
+          }
+        }
+      }
+      if (field || row.length > 0) {
+        row.push(field);
+        result.push(row);
+      }
+      return result;
+    };
+
+    const rows = parseCsv(text);
+    const headerIndex = rows.findIndex((r) => r[0]?.trim() === 'No.' || r[3]?.trim() === 'Product Name');
+    if (headerIndex === -1 && lines.length === 0) {
+      alert('Could not find CSV header row (No., Image, Brand, Product Name, ...)');
+      return;
+    }
+
+    const startIdx = headerIndex >= 0 ? headerIndex + 1 : 0;
+    const parsedItems: Omit<Product, 'id'>[] = [];
+    for (let i = startIdx; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r || r.length < 4 || !r[3]?.trim()) continue;
+      const brand = (r[2] || 'Abib').trim();
+      const name = r[3].trim();
+      const desc = (r[4] || '').trim();
+      const bKey = brand.toLowerCase();
+      const placeholder = `/products/placeholder-${['abib', 'anua', 'skala', 'medicube'].includes(bKey) ? bKey : 'abib'}.svg`;
+      const img = r[1]?.trim() || placeholder;
+      parsedItems.push({
+        name,
+        subTitle: `${brand} Formulation`,
+        category: name.toLowerCase().includes('serum')
+          ? 'Serums'
+          : name.toLowerCase().includes('cream') || name.toLowerCase().includes('moistur')
+          ? 'Moisturizers'
+          : name.toLowerCase().includes('cleans')
+          ? 'Cleansers'
+          : name.toLowerCase().includes('sun')
+          ? 'Sunscreen'
+          : 'Skincare',
+        price: 26,
+        originalPrice: 32,
+        rating: 4.9,
+        reviewCount: 60,
+        volume: 'Standard Size',
+        tag: 'New',
+        image: img,
+        gallery: [img],
+        description: desc || `${name} by ${brand}.`,
+        shortDescription: desc.slice(0, 140) || name,
+        keyBenefits: (r[5] || '').split('\n').filter((x) => x.trim() && x.trim() !== '—'),
+        ingredientsList: (r[6] || '').split('\n').filter((x) => x.trim() && x.trim() !== '—'),
+        activeCompounds: [],
+        usageDirections: (r[8] && r[8] !== '—') ? r[8] : 'Apply as directed.',
+        skinType: ['All Skin Types'],
+        texture: `Original ${brand}`,
+        inStock: true,
+        stockCount: 50,
+      });
+    }
+
+    if (parsedItems.length === 0) {
+      alert('No product rows found in the uploaded CSV.');
+      return;
+    }
+    const count = await bulkImportProducts(parsedItems);
+    alert(`Imported ${count} rows from Excel CSV! New products added to catalog.`);
+  };
+
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newProd.name || !newProd.price) return;
@@ -445,31 +687,50 @@ export const AdminPage: React.FC = () => {
       new Set([primary, ...galleryItems.map((g) => g.url)].filter(Boolean))
     );
 
-    await addProduct({
-      name: newProd.name,
-      subTitle: newProd.subTitle || 'Clinical formulation',
-      category: (newProd.category as any) || 'Skincare',
-      price: Number(newProd.price),
-      originalPrice: newProd.originalPrice ? Number(newProd.originalPrice) : undefined,
-      rating: 5.0,
-      reviewCount: 1,
-      volume: newProd.volume || '50ml',
-      tag: (newProd.tag as any) || 'New',
-      image: primary,
-      gallery: allGallery,
-      description: newProd.description || 'Authentic K-Beauty formulation.',
-      shortDescription: newProd.shortDescription || newProd.subTitle || '',
-      keyBenefits: ['Original imported formulation', 'Clinically verified'],
-      ingredientsList: ['Active Botanicals', 'Cellular Peptides'],
-      activeCompounds: [],
-      usageDirections: 'Apply onto cleansed skin.',
-      skinType: ['All Skin Types'],
-      texture: 'Silky Texture',
-      inStock: newProd.inStock !== false,
-      stockCount: newProd.stockCount || 50,
-    });
+    if (editingProductId) {
+      await updateProduct(editingProductId, {
+        name: newProd.name,
+        subTitle: newProd.subTitle || 'Clinical formulation',
+        category: (newProd.category as any) || 'Skincare',
+        price: Number(newProd.price),
+        originalPrice: newProd.originalPrice ? Number(newProd.originalPrice) : undefined,
+        volume: newProd.volume || '50ml',
+        tag: (newProd.tag as any) || 'New',
+        image: primary,
+        gallery: allGallery,
+        description: newProd.description || 'Authentic K-Beauty formulation.',
+        shortDescription: newProd.shortDescription || newProd.subTitle || '',
+        inStock: newProd.inStock !== false,
+        stockCount: newProd.stockCount || 50,
+      });
+    } else {
+      await addProduct({
+        name: newProd.name,
+        subTitle: newProd.subTitle || 'Clinical formulation',
+        category: (newProd.category as any) || 'Skincare',
+        price: Number(newProd.price),
+        originalPrice: newProd.originalPrice ? Number(newProd.originalPrice) : undefined,
+        rating: 5.0,
+        reviewCount: 1,
+        volume: newProd.volume || '50ml',
+        tag: (newProd.tag as any) || 'New',
+        image: primary,
+        gallery: allGallery,
+        description: newProd.description || 'Authentic K-Beauty formulation.',
+        shortDescription: newProd.shortDescription || newProd.subTitle || '',
+        keyBenefits: ['Original imported formulation', 'Clinically verified'],
+        ingredientsList: ['Active Botanicals', 'Cellular Peptides'],
+        activeCompounds: [],
+        usageDirections: 'Apply onto cleansed skin.',
+        skinType: ['All Skin Types'],
+        texture: 'Silky Texture',
+        inStock: newProd.inStock !== false,
+        stockCount: newProd.stockCount || 50,
+      });
+    }
 
     setIsAddProductOpen(false);
+    setEditingProductId(null);
     setGalleryItems([]);
     setGalleryUrlInput('');
     setShowGalleryUrlInput(false);
@@ -524,7 +785,7 @@ export const AdminPage: React.FC = () => {
         </div>
 
         {/* Tab Buttons */}
-        <div className="flex p-1 bg-[#F1F5F9] rounded-full border border-[#CBD5E1] text-xs font-semibold">
+        <div className="flex flex-wrap p-1 bg-[#F1F5F9] rounded-full border border-[#CBD5E1] text-xs font-semibold gap-1">
           <button
             onClick={() => setActiveTab('dashboard')}
             className={`px-4 py-2 rounded-full transition-all cursor-pointer ${
@@ -544,6 +805,28 @@ export const AdminPage: React.FC = () => {
             }`}
           >
             Products ({products.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('photos')}
+            className={`px-4 py-2 rounded-full transition-all cursor-pointer flex items-center space-x-1.5 ${
+              activeTab === 'photos'
+                ? 'bg-[#003835] text-white shadow-xs'
+                : 'text-[#374151] hover:text-[#003835]'
+            }`}
+          >
+            <Camera className="w-3.5 h-3.5" />
+            <span>Photo Session</span>
+            {products.filter((p) => isPlaceholderImage(p.image)).length > 0 && (
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                  activeTab === 'photos'
+                    ? 'bg-white text-[#003835]'
+                    : 'bg-amber-100 text-amber-800'
+                }`}
+              >
+                {products.filter((p) => isPlaceholderImage(p.image)).length}
+              </span>
+            )}
           </button>
           <button
             onClick={() => setActiveTab('orders')}
@@ -716,13 +999,46 @@ export const AdminPage: React.FC = () => {
               />
             </div>
 
-            <button
-              onClick={() => setIsAddProductOpen(true)}
-              className="px-5 py-2.5 rounded-full bg-[#003835] hover:bg-[#002C2A] text-white text-xs font-bold uppercase tracking-wider transition-colors shadow-xs flex items-center justify-center space-x-2 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add New Product</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={csvImportInputRef}
+                type="file"
+                accept=".csv,text/csv"
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files?.[0]) handleCsvFileImport(e.target.files[0]);
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => csvImportInputRef.current?.click()}
+                className="px-4 py-2.5 rounded-full bg-white hover:bg-gray-50 border border-[#CBD5E1] text-[#111827] text-xs font-bold uppercase tracking-wider transition-colors shadow-xs flex items-center space-x-2 cursor-pointer"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-[#003835]" />
+                <span>Import Excel / CSV</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('photos')}
+                className="px-4 py-2.5 rounded-full bg-[#E6F4F1] hover:bg-[#D1EBE4] border border-[#003835]/20 text-[#003835] text-xs font-bold uppercase tracking-wider transition-colors flex items-center space-x-2 cursor-pointer"
+              >
+                <Camera className="w-4 h-4" />
+                <span>Photo Session</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingProductId(null);
+                  setIsAddProductOpen(true);
+                }}
+                className="px-5 py-2.5 rounded-full bg-[#003835] hover:bg-[#002C2A] text-white text-xs font-bold uppercase tracking-wider transition-colors shadow-xs flex items-center justify-center space-x-2 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add New Product</span>
+              </button>
+            </div>
           </div>
 
           {/* Products Table */}
@@ -743,11 +1059,6 @@ export const AdminPage: React.FC = () => {
                   <tr key={p.id} className="hover:bg-[#F8FAFC] transition-colors">
                     <td className="py-3">
                       <div className="flex items-center space-x-3">
-                        <img
-                          src={p.image}
-                          alt={p.name}
-                          className="w-10 h-10 object-contain rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-1"
-                        />
                         <div className="relative shrink-0">
                           <img
                             src={p.image}
@@ -794,18 +1105,302 @@ export const AdminPage: React.FC = () => {
                       </button>
                     </td>
                     <td className="py-3 text-right">
-                      <button
-                        onClick={() => deleteProduct(p.id)}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50"
-                        title="Delete Product"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="inline-flex items-center space-x-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditProductModal(p)}
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#003835] bg-[#E6F4F1] hover:bg-[#D1EBE4] transition-colors inline-flex items-center space-x-1 cursor-pointer"
+                          title="Edit Product & Add Photos"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                          <span>Edit / Photos</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteProduct(p.id)}
+                          className="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          title="Delete Product"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2B: PHOTO SESSION STUDIO */}
+      {activeTab === 'photos' && (
+        <div className="space-y-6">
+          {/* Storage Location Info Card */}
+          <div className="bg-gradient-to-r from-[#003835] to-[#014745] text-white rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center space-x-2 text-[10px] font-bold uppercase tracking-widest text-emerald-200">
+                <FolderOpen className="w-3.5 h-3.5" />
+                <span>Photo Storage Location</span>
+              </div>
+              <h2 className="text-lg sm:text-xl font-bold">
+                Product Photo Session ({products.length} Catalog Products)
+              </h2>
+              <p className="text-xs text-white/80 max-w-2xl">
+                Every photo uploaded here is stored directly inside{' '}
+                <code className="px-2 py-0.5 rounded bg-black/30 text-emerald-200 font-mono text-[11px]">
+                  {mediaFolderPath}
+                </code>{' '}
+                and served automatically at{' '}
+                <code className="px-1.5 py-0.5 rounded bg-black/30 text-emerald-200 font-mono text-[11px]">
+                  /products/&lt;filename&gt;
+                </code>
+                . Drop or upload photos directly onto any product row below—no need to re-create products manually.
+              </p>
+            </div>
+
+            <div className="flex items-center space-x-2 shrink-0">
+              <button
+                type="button"
+                onClick={scanStoredMediaLibrary}
+                disabled={isScanningMedia}
+                className="px-4 py-2.5 rounded-full bg-white text-[#003835] hover:bg-emerald-50 text-xs font-bold uppercase tracking-wider flex items-center space-x-2 shadow-xs cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isScanningMedia ? 'animate-spin' : ''}`} />
+                <span>Scan Folder ({mediaLibrary.length} Files)</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Filter & Search Bar */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white rounded-2xl border border-[#E5E7EB] p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                {
+                  id: 'missing' as const,
+                  label: `Missing Photo (${products.filter((p) => isPlaceholderImage(p.image)).length})`,
+                },
+                {
+                  id: 'ready' as const,
+                  label: `Photo Ready (${products.filter((p) => !isPlaceholderImage(p.image)).length})`,
+                },
+                { id: 'all' as const, label: `All (${products.length})` },
+              ].map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setPhotoFilter(pill.id)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                    photoFilter === pill.id
+                      ? 'bg-[#0B1324] text-white'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              ))}
+
+              <select
+                value={photoBrandFilter}
+                onChange={(e) => setPhotoBrandFilter(e.target.value)}
+                className="bg-gray-100 border border-gray-200 rounded-full px-3 py-1.5 text-xs font-semibold text-gray-800 focus:outline-none"
+              >
+                <option value="All">All Brands</option>
+                <option value="Abib">Abib</option>
+                <option value="Anua">Anua</option>
+                <option value="Skala">Skala</option>
+                <option value="Medicube">Medicube</option>
+              </select>
+            </div>
+
+            <div className="relative w-full md:w-72">
+              <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={photoSearch}
+                onChange={(e) => setPhotoSearch(e.target.value)}
+                placeholder="Filter by product name..."
+                className="w-full pl-9 pr-4 py-1.5 rounded-full bg-[#F8FAFC] border border-gray-200 text-xs focus:outline-none focus:border-[#003835]"
+              />
+            </div>
+          </div>
+
+          {/* Photo Session Cards List */}
+          <div className="space-y-3">
+            {products
+              .filter((p) => {
+                const missing = isPlaceholderImage(p.image);
+                if (photoFilter === 'missing' && !missing) return false;
+                if (photoFilter === 'ready' && missing) return false;
+                if (
+                  photoBrandFilter !== 'All' &&
+                  !p.name.toLowerCase().includes(photoBrandFilter.toLowerCase())
+                ) {
+                  return false;
+                }
+                if (
+                  photoSearch.trim() &&
+                  !p.name.toLowerCase().includes(photoSearch.toLowerCase())
+                ) {
+                  return false;
+                }
+                return true;
+              })
+              .map((p) => {
+                const missing = isPlaceholderImage(p.image);
+                const realGallery = (p.gallery || []).filter((u) => !isPlaceholderImage(u));
+                const isBusy = uploadingForProdId === p.id;
+
+                return (
+                  <div
+                    key={p.id}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                        handleSessionUploadForProduct(
+                          p,
+                          e.dataTransfer.files,
+                          missing ? 'cover' : 'gallery'
+                        );
+                      }
+                    }}
+                    className="bg-white rounded-2xl border border-[#E5E7EB] hover:border-[#003835] p-4 shadow-2xs transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                  >
+                    {/* Left: Thumbnail + Product Info */}
+                    <div className="flex items-start space-x-3.5 min-w-0 flex-1">
+                      <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-[#F6F6F6] border border-gray-200 p-1.5 shrink-0 flex items-center justify-center overflow-hidden">
+                        <img
+                          src={p.image}
+                          alt={p.name}
+                          className="w-full h-full object-contain"
+                        />
+                        {isBusy && (
+                          <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
+                            <RefreshCw className="w-4 h-4 text-[#003835] animate-spin" />
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {missing ? (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold uppercase">
+                              Needs Photo
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold uppercase">
+                              Photo Ready ({realGallery.length || 1})
+                            </span>
+                          )}
+                          <span className="text-[10px] font-semibold text-gray-500 uppercase">
+                            {p.category} • {p.volume}
+                          </span>
+                        </div>
+
+                        <h3 className="text-sm font-bold text-[#111827] truncate">
+                          {p.name}
+                        </h3>
+                        <p className="text-[11px] text-gray-500 truncate">
+                          Saved file ID: <code className="font-mono">{p.id}</code>
+                        </p>
+
+                        {/* Existing Real Gallery Thumbnails Strip */}
+                        {realGallery.length > 0 && (
+                          <div className="flex items-center space-x-2 pt-1 overflow-x-auto">
+                            {realGallery.map((gUrl, gi) => (
+                              <div
+                                key={gUrl + gi}
+                                className="relative w-10 h-10 rounded-lg border border-gray-200 bg-[#F6F6F6] p-0.5 shrink-0 group"
+                              >
+                                <img
+                                  src={gUrl}
+                                  alt={`Gallery ${gi + 1}`}
+                                  className="w-full h-full object-contain rounded"
+                                />
+                                {gUrl === p.image && (
+                                  <span className="absolute -top-1 -left-1 w-3.5 h-3.5 rounded-full bg-[#003835] text-white text-[8px] font-bold flex items-center justify-center">
+                                    ★
+                                  </span>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const filtered = realGallery.filter((u) => u !== gUrl);
+                                    const brandKey = p.name.split(' ')[0].toLowerCase();
+                                    const fallback = `/products/placeholder-${['abib', 'anua', 'skala', 'medicube'].includes(brandKey) ? brandKey : 'abib'}.svg`;
+                                    updateProduct(p.id, {
+                                      image: filtered[0] || fallback,
+                                      gallery: filtered.length > 0 ? filtered : [fallback],
+                                    });
+                                  }}
+                                  className="hidden group-hover:flex absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-600 text-white items-center justify-center text-[9px] cursor-pointer"
+                                  title="Remove photo"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Right: Direct Upload & Folder Picker Buttons */}
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <label className="px-3.5 py-2 rounded-full bg-[#0B1324] hover:bg-[#003835] text-white text-[11px] font-bold uppercase tracking-wider cursor-pointer inline-flex items-center space-x-1.5 transition-colors">
+                        <UploadCloud className="w-3.5 h-3.5" />
+                        <span>{missing ? 'Upload Cover' : 'Replace Cover'}</span>
+                        <input
+                          type="file"
+                          accept="image/png, image/jpeg, image/jpg, image/webp"
+                          className="hidden"
+                          onChange={(e) => {
+                            if (e.target.files?.length) {
+                              handleSessionUploadForProduct(p, e.target.files, 'cover');
+                            }
+                          }}
+                        />
+                      </label>
+
+                      <label className="px-3.5 py-2 rounded-full bg-[#E6F4F1] hover:bg-[#D1EBE4] border border-[#003835]/20 text-[#003835] text-[11px] font-bold uppercase tracking-wider cursor-pointer inline-flex items-center space-x-1.5 transition-colors">
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>+ Gallery Photos</span>
+                        <input
+                          type="file"
+                          multiple
+                          accept="image/png, image/jpeg, image/jpg, image/webp"
+                          className="hidden"
+                          onChange={(e) => {
+                            if (e.target.files?.length) {
+                              handleSessionUploadForProduct(p, e.target.files, 'gallery');
+                            }
+                          }}
+                        />
+                      </label>
+
+                      <button
+                        type="button"
+                        onClick={() => setActiveFolderPickerProdId(p.id)}
+                        className="px-3 py-2 rounded-full border border-gray-200 hover:border-[#003835] text-gray-700 hover:text-[#003835] text-[11px] font-semibold inline-flex items-center space-x-1.5 cursor-pointer"
+                        title="Pick from images saved in frontend/public/products/"
+                      >
+                        <FolderOpen className="w-3.5 h-3.5" />
+                        <span>From Folder</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => openEditProductModal(p)}
+                        className="p-2 rounded-full border border-gray-200 hover:border-[#003835] text-gray-600 hover:text-[#003835] cursor-pointer"
+                        title="Edit Full Details"
+                      >
+                        <Edit className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
           </div>
         </div>
       )}
@@ -952,11 +1547,12 @@ export const AdminPage: React.FC = () => {
           <div className="relative w-full max-w-lg bg-white rounded-3xl p-6 shadow-2xl border border-[#E5E7EB] z-10 max-h-[90vh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-[#F3F4F6]">
               <h3 className="font-serif text-lg font-bold text-[#111827]">
-                Add Formulation to Catalog
+                {editingProductId ? 'Edit Product & Manage Photos' : 'Add Formulation to Catalog'}
               </h3>
               <button
                 onClick={() => {
                   setIsAddProductOpen(false);
+                  setEditingProductId(null);
                   setGalleryItems([]);
                   setGalleryUrlInput('');
                   setShowGalleryUrlInput(false);
@@ -1011,6 +1607,7 @@ export const AdminPage: React.FC = () => {
                     <option value="Moisturizers">Moisturizers</option>
                     <option value="Cleansers">Cleansers</option>
                     <option value="Sunscreen">Sunscreen</option>
+                    <option value="Face Masks">Face Masks</option>
                     <option value="Beauty Essentials">Beauty Essentials</option>
                   </select>
                 </div>
@@ -1564,6 +2161,101 @@ export const AdminPage: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: PICK PHOTO FROM STORED FOLDER (frontend/public/products/) */}
+      {activeFolderPickerProdId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            onClick={() => setActiveFolderPickerProdId(null)}
+          />
+          <div className="relative w-full max-w-2xl bg-white rounded-3xl p-6 shadow-2xl border border-[#E5E7EB] z-10 max-h-[85vh] flex flex-col space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+              <div>
+                <h3 className="text-base font-bold text-[#111827] flex items-center space-x-2">
+                  <FolderOpen className="w-4 h-4 text-[#003835]" />
+                  <span>Select Photo from Stored Folder</span>
+                </h3>
+                <p className="text-[11px] text-gray-500 mt-0.5">
+                  Reading images stored in <code className="font-mono text-[#003835]">{mediaFolderPath}</code>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveFolderPickerProdId(null)}
+                className="text-gray-400 hover:text-black cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto grid grid-cols-3 sm:grid-cols-4 gap-3 py-1">
+              {mediaLibrary.map((file) => {
+                const targetProd = products.find((p) => p.id === activeFolderPickerProdId);
+                return (
+                  <div
+                    key={file.url}
+                    className="border border-gray-200 rounded-xl p-2 bg-[#F8FAFC] flex flex-col justify-between space-y-2"
+                  >
+                    <div className="aspect-square bg-white rounded-lg p-1 flex items-center justify-center overflow-hidden">
+                      <img
+                        src={file.url}
+                        alt={file.filename}
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <span
+                      className="text-[10px] font-mono text-gray-600 truncate block"
+                      title={file.filename}
+                    >
+                      {file.filename}
+                    </span>
+                    <div className="flex flex-col gap-1">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!targetProd) return;
+                          const realExisting = (targetProd.gallery || []).filter(
+                            (u) => !isPlaceholderImage(u)
+                          );
+                          await updateProduct(targetProd.id, {
+                            image: file.url,
+                            gallery: Array.from(new Set([file.url, ...realExisting])),
+                          });
+                          setActiveFolderPickerProdId(null);
+                        }}
+                        className="w-full py-1 rounded-lg bg-[#0B1324] hover:bg-[#003835] text-white text-[10px] font-bold cursor-pointer"
+                      >
+                        Set as Cover
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!targetProd) return;
+                          const realExisting = (targetProd.gallery || []).filter(
+                            (u) => !isPlaceholderImage(u)
+                          );
+                          const cover = isPlaceholderImage(targetProd.image)
+                            ? file.url
+                            : targetProd.image;
+                          await updateProduct(targetProd.id, {
+                            image: cover,
+                            gallery: Array.from(new Set([cover, ...realExisting, file.url])),
+                          });
+                          setActiveFolderPickerProdId(null);
+                        }}
+                        className="w-full py-1 rounded-lg bg-[#E6F4F1] text-[#003835] text-[10px] font-bold cursor-pointer"
+                      >
+                        + Add to Gallery
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}

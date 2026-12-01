@@ -67,10 +67,10 @@ export const Navbar: React.FC<NavbarProps> = ({
     { label: 'Moisturizers', path: '/catalog?category=Moisturizers' },
     { label: 'Cleansers', path: '/catalog?category=Cleansers' },
     { label: 'Sunscreen', path: '/catalog?category=Sunscreen' },
-    { label: 'Beauty Essentials', path: '/catalog?category=Beauty%20Essentials' },
+    { label: 'Face Masks', path: '/catalog?category=Face%20Masks' },
+    { label: 'Hair & Devices', path: '/catalog?category=Beauty%20Essentials' },
     { label: 'Solutions', path: '/solutions' },
     { label: 'Rituals', path: '/rituals' },
-    { label: 'Contact', path: '/contact' },
   ];
 
   const isLinkActive = (path: string) => {

@@ -54,6 +54,7 @@ export const CatalogPage: React.FC = () => {
     'Moisturizers',
     'Cleansers',
     'Sunscreen',
+    'Face Masks',
     'Beauty Essentials',
   ];
 

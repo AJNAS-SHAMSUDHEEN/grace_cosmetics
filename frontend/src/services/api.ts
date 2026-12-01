@@ -93,16 +93,28 @@ export const api = {
       return res.json();
     },
 
-    async uploadImage(file: File): Promise<{ url: string; filename: string }> {
+    async uploadImage(file: File, productId?: string): Promise<{ url: string; filename: string; storage_folder?: string }> {
       const formData = new FormData();
       formData.append('file', file);
       const token = localStorage.getItem('grace_auth_token');
-      const res = await fetch(`${API_BASE_URL}/products/upload-image`, {
+      const query = productId ? `?product_id=${encodeURIComponent(productId)}` : '';
+      const res = await fetch(`${API_BASE_URL}/products/upload-image${query}`, {
         method: 'POST',
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: formData,
       });
       if (!res.ok) throw new Error((await res.json()).detail || 'Failed to upload image');
+      return res.json();
+    },
+
+    async getMediaLibrary(): Promise<{
+      storage_folder: string;
+      public_url_prefix: string;
+      total: number;
+      files: { filename: string; url: string; size_kb: number }[];
+    }> {
+      const res = await fetch(`${API_BASE_URL}/products/media-library`);
+      if (!res.ok) throw new Error('Failed to load stored media library');
       return res.json();
     },
 

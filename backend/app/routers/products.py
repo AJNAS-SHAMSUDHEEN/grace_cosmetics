@@ -27,9 +27,10 @@ PUBLIC_PRODUCTS_DIR.mkdir(parents=True, exist_ok=True)
 @router.post("/upload-image")
 async def upload_product_image(
     file: UploadFile = File(...),
+    product_id: Optional[str] = Query(None, description="Optional product slug/ID to name the stored file cleanly"),
     current_admin: Optional[User] = Depends(get_optional_user),
 ):
-    """Upload product image with validation and save to static products folder"""
+    """Upload product image with validation and save to frontend/public/products/"""
     ext = file.filename.split(".")[-1].lower() if "." in file.filename else "jpg"
     if ext not in ["jpg", "jpeg", "png", "webp"]:
         raise HTTPException(
@@ -37,7 +38,8 @@ async def upload_product_image(
             detail="Unsupported image format. Allowed formats: PNG, JPG, JPEG, WEBP"
         )
     
-    unique_filename = f"prod-{uuid.uuid4().hex[:10]}.{ext}"
+    safe_prefix = f"{product_id[:40]}-{uuid.uuid4().hex[:6]}" if product_id else f"prod-{uuid.uuid4().hex[:10]}"
+    unique_filename = f"{safe_prefix}.{ext}"
     dest_path = PUBLIC_PRODUCTS_DIR / unique_filename
 
     with open(dest_path, "wb") as buffer:
@@ -46,7 +48,29 @@ async def upload_product_image(
     return {
         "url": f"/products/{unique_filename}",
         "filename": unique_filename,
+        "storage_folder": str(PUBLIC_PRODUCTS_DIR),
         "message": "Image uploaded successfully"
+    }
+
+@router.get("/media-library")
+def list_stored_product_images():
+    """List all product photos currently stored in frontend/public/products/"""
+    allowed_exts = {".jpg", ".jpeg", ".png", ".webp"}
+    files = []
+    if PUBLIC_PRODUCTS_DIR.exists():
+        for p in sorted(PUBLIC_PRODUCTS_DIR.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True):
+            if p.is_file() and p.suffix.lower() in allowed_exts and not p.name.startswith("placeholder-"):
+                size_kb = round(p.stat().st_size / 1024, 1)
+                files.append({
+                    "filename": p.name,
+                    "url": f"/products/{p.name}",
+                    "size_kb": size_kb,
+                })
+    return {
+        "storage_folder": str(PUBLIC_PRODUCTS_DIR),
+        "public_url_prefix": "/products/",
+        "total": len(files),
+        "files": files,
     }
 
 def _format_product(p: Product) -> dict:

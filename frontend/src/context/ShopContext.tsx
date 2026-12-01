@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Product, Order, OrderStatus, Coupon, CartItem, Address, PaymentMethod, PaymentStatus } from '../types';
 import { PRODUCTS as INITIAL_PRODUCTS } from '../data/products';
+import { api } from '../services/api';
 import { db, isFirebaseConfigured } from '../lib/firebase';
 import { collection, addDoc, getDocs, doc, updateDoc, query, orderBy, Firestore } from 'firebase/firestore';
 
@@ -11,6 +12,7 @@ interface ShopContextType {
   // Product actions (Admin)
   addProduct: (product: Omit<Product, 'id'>) => Promise<Product>;
   updateProduct: (id: string, updates: Partial<Product>) => Promise<void>;
+  bulkImportProducts: (items: Omit<Product, 'id'>[]) => Promise<number>;
   deleteProduct: (id: string) => Promise<void>;
   toggleStock: (id: string) => void;
   // Order actions
@@ -48,7 +50,7 @@ interface ShopContextType {
 
 const ShopContext = createContext<ShopContextType | undefined>(undefined);
 
-const LOCAL_PRODUCTS_KEY = 'grace_custom_products';
+const LOCAL_PRODUCTS_KEY = 'grace_catalog_products_v2';
 const LOCAL_ORDERS_KEY = 'grace_store_orders';
 const LOCAL_COUPONS_KEY = 'grace_store_coupons';
 
@@ -288,6 +290,29 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       prev.map((p) => (p.id === id ? { ...p, ...updates } : p))
     );
 
+    // Sync to FastAPI backend if running
+    try {
+      const apiPayload: Record<string, unknown> = {};
+      if (updates.name !== undefined) apiPayload.name = updates.name;
+      if (updates.subTitle !== undefined) apiPayload.sub_title = updates.subTitle;
+      if (updates.category !== undefined) apiPayload.category = updates.category;
+      if (updates.price !== undefined) apiPayload.price = updates.price;
+      if (updates.originalPrice !== undefined) apiPayload.original_price = updates.originalPrice;
+      if (updates.volume !== undefined) apiPayload.volume = updates.volume;
+      if (updates.tag !== undefined) apiPayload.tag = updates.tag;
+      if (updates.image !== undefined) apiPayload.image = updates.image;
+      if (updates.gallery !== undefined) apiPayload.gallery = updates.gallery;
+      if (updates.description !== undefined) apiPayload.description = updates.description;
+      if (updates.shortDescription !== undefined) apiPayload.short_description = updates.shortDescription;
+      if (updates.inStock !== undefined) apiPayload.in_stock = updates.inStock;
+      if (updates.stockCount !== undefined) apiPayload.stock_count = updates.stockCount;
+      if (Object.keys(apiPayload).length > 0) {
+        await api.products.update(id, apiPayload);
+      }
+    } catch {
+      // Offline / localStorage fallback silently succeeds
+    }
+
     if (isFirebaseConfigured && db) {
       try {
         const prodRef = doc(db as Firestore, 'products', id);
@@ -296,6 +321,28 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.warn('Error updating in Firestore:', e);
       }
     }
+  };
+
+  const bulkImportProducts = async (items: Omit<Product, 'id'>[]): Promise<number> => {
+    const newOnes: Product[] = items.map((item, idx) => ({
+      ...item,
+      id: `excel-${item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 48)}-${Date.now().toString().slice(-4)}-${idx}`,
+      rating: item.rating || 4.9,
+      reviewCount: item.reviewCount || 50,
+      inStock: item.inStock !== false,
+      stockCount: item.stockCount ?? 50,
+      activeCompounds: item.activeCompounds || [],
+      usageDirections: item.usageDirections || 'Apply gently as directed.',
+      skinType: item.skinType || ['All Skin Types'],
+      texture: item.texture || 'Original Formulation',
+    }));
+
+    setProducts((prev) => {
+      const existingNames = new Set(prev.map((p) => p.name.toLowerCase().trim()));
+      const filtered = newOnes.filter((p) => !existingNames.has(p.name.toLowerCase().trim()));
+      return [...filtered, ...prev];
+    });
+    return newOnes.length;
   };
 
   const deleteProduct = async (id: string): Promise<void> => {
@@ -461,6 +508,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         coupons,
         addProduct,
         updateProduct,
+        bulkImportProducts,
         deleteProduct,
         toggleStock,
         placeOrder,

@@ -8,14 +8,14 @@ export const TopBrands: React.FC = () => {
   const brands = [
     { name: 'Abib', subtitle: 'SEOUL LABS', style: 'font-serif font-bold tracking-tight' },
     { name: 'Anua', subtitle: 'HEARTLEAF CARE', style: 'font-sans font-extrabold tracking-widest uppercase' },
+    { name: 'Medicube', subtitle: 'DERMA & DEVICES', style: 'font-sans font-bold tracking-wider uppercase' },
+    { name: 'Skala', subtitle: 'BRASIL HAIRCARE', style: 'font-serif italic font-bold text-[#9D174D]' },
     { name: 'COSRX', subtitle: 'CLINICAL SNAIL', style: 'font-sans font-black tracking-tight uppercase' },
     { name: 'Beauty of Joseon', subtitle: 'HANBANG', style: 'font-serif italic font-semibold' },
     { name: 'The Ordinary', subtitle: 'ACTIVE SCIENCE', style: 'font-sans font-semibold tracking-tight' },
-    { name: 'Medicube', subtitle: 'DERMA CARE', style: 'font-sans font-bold tracking-wider uppercase' },
     { name: 'Bioderma', subtitle: 'LABORATOIRE', style: 'font-sans font-extrabold tracking-tight text-[#0077B6]' },
     { name: 'Laneige', subtitle: 'WATER SCIENCE', style: 'font-sans font-light tracking-[0.2em] uppercase' },
     { name: 'CeraVe', subtitle: 'CERAMIDES', style: 'font-sans font-extrabold tracking-tight text-[#0284C7]' },
-    { name: 'La Roche-Posay', subtitle: 'DERMATOLOGIE', style: 'font-sans font-bold tracking-tight' },
     { name: 'SKIN1004', subtitle: 'MADAGASCAR', style: 'font-sans font-black tracking-widest' },
     { name: 'Torriden', subtitle: 'DIVE-IN', style: 'font-serif font-bold tracking-wide text-[#2563EB]' },
   ];
