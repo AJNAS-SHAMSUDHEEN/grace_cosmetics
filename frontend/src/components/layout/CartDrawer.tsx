@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, Trash2, Plus, Minus, ArrowRight, ShieldCheck, Sparkles, ShoppingBag } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
@@ -227,14 +227,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   setIsCartOpen(false);
                   navigate('/checkout');
                 }}
-                className="w-full py-3.5 rounded-full bg-[#701A33] hover:bg-[#520B1E] text-white text-xs uppercase tracking-widest font-bold shadow-md hover:shadow-lg flex items-center justify-center space-x-2 transition-all cursor-pointer"
+                className="w-full py-3.5 rounded-full bg-[#003835] hover:bg-[#002C2A] text-white text-xs uppercase tracking-widest font-bold shadow-md hover:shadow-lg flex items-center justify-center space-x-2 transition-all cursor-pointer"
               >
                 <span>PROCEED TO CHECKOUT</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
               <div className="flex items-center justify-center space-x-1.5 text-[10px] text-gray-400">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#701A33]" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[#003835]" />
                 <span>Secure 256-Bit Encrypted Checkout</span>
               </div>
             </div>

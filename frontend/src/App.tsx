@@ -39,7 +39,7 @@ const AppRoutes: React.FC = () => {
   const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-[#FDFBFA] text-[#1E0A12] font-sans selection:bg-[#FCEEF1] selection:text-[#701A33] flex flex-col justify-between">
+    <div className="min-h-screen bg-white text-[#111827] font-sans selection:bg-[#E6F4F1] selection:text-[#003835] flex flex-col justify-between">
       {/* Scroll to top on every route transition */}
       <ScrollToTop />
 
@@ -52,8 +52,8 @@ const AppRoutes: React.FC = () => {
 
       {/* Floating Notification Toast */}
       {notificationMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#1E0A12] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center space-x-3 text-xs animate-fade-in border border-[#E8BEC5]">
-          <div className="w-5 h-5 rounded-full bg-[#701A33] text-white flex items-center justify-center font-bold">
+        <div className="fixed bottom-6 right-6 z-50 bg-[#0B1324] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center space-x-3 text-xs border border-emerald-500/30">
+          <div className="w-5 h-5 rounded-full bg-[#003835] text-white flex items-center justify-center font-bold">
             <Check className="w-3 h-3" />
           </div>
           <span>{notificationMessage}</span>
@@ -63,28 +63,28 @@ const AppRoutes: React.FC = () => {
         </div>
       )}
 
-      {/* Dedicated Page Router with Breathing Room for Floating Glassy Navbar */}
+      {/* Dedicated Page Router */}
       <main className="flex-1">
         <Routes>
           <Route
             path="/"
             element={<HomePage onOpenDetailModal={(id) => navigate(`/product/${id}`)} />}
           />
-          <Route path="/catalog" element={<div className="pt-20 sm:pt-24"><CatalogPage /></div>} />
+          <Route path="/catalog" element={<CatalogPage />} />
           <Route
             path="/product/:id"
-            element={<div className="pt-20 sm:pt-24"><ProductDetailPage onOpenCheckoutModal={() => navigate('/checkout')} /></div>}
+            element={<ProductDetailPage onOpenCheckoutModal={() => navigate('/checkout')} />}
           />
-          <Route path="/categories" element={<div className="pt-20 sm:pt-24"><CategoriesPage /></div>} />
-          <Route path="/solutions" element={<div className="pt-20 sm:pt-24"><SolutionsPage /></div>} />
-          <Route path="/rituals" element={<div className="pt-20 sm:pt-24"><RitualsPage /></div>} />
-          <Route path="/contact" element={<div className="pt-20 sm:pt-24"><ContactPage /></div>} />
-          
+          <Route path="/categories" element={<CategoriesPage />} />
+          <Route path="/solutions" element={<SolutionsPage />} />
+          <Route path="/rituals" element={<RitualsPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+
           {/* Real E-Commerce Core Routes */}
-          <Route path="/checkout" element={<div className="pt-20 sm:pt-24"><CheckoutPage /></div>} />
-          <Route path="/order-confirmation/:orderId" element={<div className="pt-20 sm:pt-24"><OrderConfirmationPage /></div>} />
-          <Route path="/profile" element={<div className="pt-20 sm:pt-24"><ProfilePage /></div>} />
-          <Route path="/admin" element={<div className="pt-20 sm:pt-24"><AdminPage /></div>} />
+          <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/order-confirmation/:orderId" element={<OrderConfirmationPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/admin" element={<AdminPage />} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

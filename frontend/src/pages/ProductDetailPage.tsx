@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { PRODUCTS } from '../data/products';
 import { Product } from '../types';
@@ -262,7 +262,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
                     addToCart(product, quantity);
                     onOpenCheckoutModal();
                   }}
-                  className="w-full py-2.5 rounded-full bg-[#FCEEF1] hover:bg-[#F8E9EE] text-[#701A33] border border-[#E8BEC5] text-xs font-semibold uppercase tracking-wider transition-colors"
+                  className="w-full py-2.5 rounded-full bg-[#E6F4F1] hover:bg-[#E6F4F1] text-[#003835] border border-[#CBD5E1] text-xs font-semibold uppercase tracking-wider transition-colors"
                 >
                   Instant Express Checkout
                 </button>
@@ -270,13 +270,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
             </div>
 
             {/* Shipping & Return guarantees */}
-            <div className="pt-4 flex items-center justify-between text-[11px] text-[#7A646E]">
+            <div className="pt-4 flex items-center justify-between text-[11px] text-[#6B7280]">
               <span className="flex items-center space-x-1">
                 <Check className="w-3.5 h-3.5 text-emerald-600" />
                 <span>100% Authentic Original • Same Day Delivery Available</span>
               </span>
               <span className="flex items-center space-x-1">
-                <RotateCcw className="w-3.5 h-3.5 text-[#701A33]" />
+                <RotateCcw className="w-3.5 h-3.5 text-[#003835]" />
                 <span>Quality Guaranteed</span>
               </span>
             </div>

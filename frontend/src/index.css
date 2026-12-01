@@ -4,15 +4,14 @@
 
 @layer base {
   body {
-    background-color: #FDFBFA;
-    color: #1E0A12;
-    font-family: 'Plus Jakarta Sans', sans-serif;
+    background-color: #FFFFFF;
+    color: #111827;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     overflow-x: hidden;
   }
 
-  h1, h2, h3, .font-serif {
+  .font-serif {
     font-family: 'Playfair Display', Georgia, serif;
-    letter-spacing: -0.01em;
   }
 
   .font-script {
@@ -20,126 +19,30 @@
   }
 }
 
-/* Custom Scrollbar for Grace Beauty Store */
+/* Hide scrollbar for clean horizontal carousels */
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Custom Clean Scrollbar */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #FDFBFA;
+  background: #F9FAFB;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #E8BEC5;
+  background: #CBD5E1;
   border-radius: 9999px;
-  border: 1px solid #FDFBFA;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #D48D9E;
-}
-
-/* Smooth Soft Shadows */
-.soft-card-shadow {
-  box-shadow: 0 10px 30px -10px rgba(112, 26, 51, 0.08), 0 4px 12px -2px rgba(0, 0, 0, 0.03);
-}
-
-.hero-gradient {
-  background: linear-gradient(135deg, #FDF7F8 0%, #FCEEF1 50%, #F8E9EE 100%);
-}
-
-/* Auto Side Scrolling Marquee */
-@keyframes marquee-scroll {
-  0% {
-    transform: translateX(0%);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
-}
-
-.animate-marquee-slow {
-  display: flex;
-  width: max-content;
-  animation: marquee-scroll 24s linear infinite;
-}
-
-.animate-marquee-slow:hover {
-  animation-play-state: paused;
-}
-
-/* Floating Bottle Animation */
-@keyframes float-bottle {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-8px) rotate(0.8deg);
-  }
-}
-
-.animate-float-bottle {
-  animation: float-bottle 5s ease-in-out infinite;
-}
-
-/* Fluid Luxury Background Ambient Orbs */
-@keyframes fluid-blob-1 {
-  0%, 100% {
-    transform: translate(0px, 0px) scale(1) rotate(0deg);
-  }
-  33% {
-    transform: translate(70px, -60px) scale(1.15) rotate(35deg);
-  }
-  66% {
-    transform: translate(-50px, 80px) scale(0.92) rotate(-25deg);
-  }
-}
-
-@keyframes fluid-blob-2 {
-  0%, 100% {
-    transform: translate(0px, 0px) scale(1) rotate(0deg);
-  }
-  33% {
-    transform: translate(-80px, 70px) scale(1.18) rotate(-30deg);
-  }
-  66% {
-    transform: translate(60px, -50px) scale(0.9) rotate(40deg);
-  }
-}
-
-@keyframes fluid-blob-3 {
-  0%, 100% {
-    transform: translate(0px, 0px) scale(1);
-  }
-  50% {
-    transform: translate(50px, 60px) scale(1.25);
-  }
-}
-
-@keyframes gentle-sparkle {
-  0%, 100% {
-    opacity: 0.15;
-    transform: translateY(0px) scale(0.8);
-  }
-  50% {
-    opacity: 0.75;
-    transform: translateY(-20px) scale(1.1);
-  }
-}
-
-.animate-blob-1 {
-  animation: fluid-blob-1 18s ease-in-out infinite;
-}
-
-.animate-blob-2 {
-  animation: fluid-blob-2 22s ease-in-out infinite;
-}
-
-.animate-blob-3 {
-  animation: fluid-blob-3 15s ease-in-out infinite;
-}
-
-.animate-sparkle-float {
-  animation: gentle-sparkle 6s ease-in-out infinite;
+  background: #003835;
 }

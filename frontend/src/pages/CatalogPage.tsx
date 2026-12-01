@@ -1,32 +1,23 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useShop } from '../context/ShopContext';
-import { Product } from '../types';
+import { StoreProductCard } from '../components/products/StoreProductCard';
 import {
   Star,
-  Heart,
-  ShoppingBag,
   Search,
   X,
   SlidersHorizontal,
   ChevronDown,
   RotateCcw,
   Check,
-  ArrowRight,
-  Filter,
   DollarSign,
-  Sparkles,
 } from 'lucide-react';
-import { useCart } from '../context/CartContext';
-import { useWishlist } from '../context/WishlistContext';
 
 type PriceBracket = 'all' | 'under-20' | '20-30' | '30-50' | 'above-50';
 
 export const CatalogPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { addToCart } = useCart();
-  const { isInWishlist, toggleWishlist } = useWishlist();
   const { products } = useShop();
 
   // Read params from URL
@@ -53,7 +44,7 @@ export const CatalogPage: React.FC = () => {
     const q = searchParams.get('search') || '';
     setActiveCategory(cat);
     setActiveConcern(con);
-    if (q) setSearchQuery(q);
+    setSearchQuery(q);
   }, [searchParams]);
 
   const categories = [
@@ -153,12 +144,10 @@ export const CatalogPage: React.FC = () => {
   const filteredProducts = useMemo(() => {
     let result = [...products];
 
-    // Category
     if (activeCategory !== 'All') {
       result = result.filter((p) => p.category === activeCategory);
     }
 
-    // Concern
     if (activeConcern) {
       const c = activeConcern.toLowerCase();
       result = result.filter(
@@ -169,7 +158,6 @@ export const CatalogPage: React.FC = () => {
       );
     }
 
-    // Search query
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       result = result.filter(
@@ -182,7 +170,6 @@ export const CatalogPage: React.FC = () => {
       );
     }
 
-    // Price filtering
     if (priceBracket !== 'all') {
       const found = priceBrackets.find((b) => b.id === priceBracket);
       if (found) {
@@ -192,12 +179,10 @@ export const CatalogPage: React.FC = () => {
       result = result.filter((p) => p.price <= priceMax);
     }
 
-    // Rating filter
     if (minRating > 0) {
       result = result.filter((p) => p.rating >= minRating);
     }
 
-    // Sorting
     switch (sortBy) {
       case 'price-asc':
         result.sort((a, b) => a.price - b.price);
@@ -219,22 +204,23 @@ export const CatalogPage: React.FC = () => {
 
   // Reusable Filter Sidebar/Drawer Content
   const renderFilterPanel = () => (
-    <div className="space-y-6 text-[#1E0A12]">
+    <div className="space-y-6 text-[#111827]">
       {/* Sidebar Header with Reset */}
-      <div className="flex items-center justify-between pb-4 border-b border-[#F2E1E6]">
+      <div className="flex items-center justify-between pb-4 border-b border-gray-100">
         <div className="flex items-center space-x-2">
-          <SlidersHorizontal className="w-4 h-4 text-[#701A33]" />
-          <h2 className="font-serif text-lg font-semibold text-[#1E0A12]">Filters</h2>
+          <SlidersHorizontal className="w-4 h-4 text-[#003835]" />
+          <h2 className="text-base font-bold text-[#111827]">Filters</h2>
           {activeFiltersCount > 0 && (
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#701A33] text-white">
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#003835] text-white">
               {activeFiltersCount}
             </span>
           )}
         </div>
         {activeFiltersCount > 0 && (
           <button
+            type="button"
             onClick={resetAllFilters}
-            className="text-xs text-[#701A33] hover:text-[#520B1E] font-medium flex items-center space-x-1 transition-colors"
+            className="text-xs text-[#003835] hover:underline font-semibold flex items-center space-x-1 cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
             <span>Reset All</span>
@@ -242,20 +228,19 @@ export const CatalogPage: React.FC = () => {
         )}
       </div>
 
-      {/* 1. Price Filter (Slider & Flipkart/Amazon Brackets) */}
-      <div className="space-y-3 pb-6 border-b border-[#F2E1E6]">
+      {/* 1. Price Filter */}
+      <div className="space-y-3 pb-6 border-b border-gray-100">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#7A646E]">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
             Price Range
           </span>
-          <span className="text-xs font-bold text-[#701A33]">
+          <span className="text-xs font-bold text-[#003835]">
             {priceBracket !== 'all'
               ? priceBrackets.find((b) => b.id === priceBracket)?.label
               : `Up to $${priceMax}`}
           </span>
         </div>
 
-        {/* Max Price Slider */}
         <div className="space-y-2">
           <input
             type="range"
@@ -267,47 +252,48 @@ export const CatalogPage: React.FC = () => {
               setPriceMax(Number(e.target.value));
               setPriceBracket('all');
             }}
-            className="w-full accent-[#701A33] cursor-pointer h-1.5 bg-[#EED9DF] rounded-lg"
+            className="w-full accent-[#003835] cursor-pointer h-1.5 bg-gray-200 rounded-lg"
           />
-          <div className="flex justify-between text-[11px] text-[#7A646E]">
+          <div className="flex justify-between text-[11px] text-gray-500">
             <span>$15</span>
             <span>$50</span>
             <span>$100+</span>
           </div>
         </div>
 
-        {/* Flipkart / Amazon style quick price bracket radio pills */}
         <div className="space-y-1.5 pt-2">
           {priceBrackets.map((bracket) => {
             const isSelected = priceBracket === bracket.id;
             return (
               <button
                 key={bracket.id}
+                type="button"
                 onClick={() => handlePriceBracketClick(bracket.id)}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer text-left ${
                   isSelected
-                    ? 'bg-[#FCEEF1] text-[#701A33] font-semibold border border-[#E8BEC5]'
-                    : 'text-[#55424B] hover:bg-[#FDF7F8] border border-transparent'
+                    ? 'bg-[#E6F4F1] text-[#003835] font-semibold border border-[#003835]/20'
+                    : 'text-gray-700 hover:bg-gray-50 border border-transparent'
                 }`}
               >
                 <span>{bracket.label}</span>
-                {isSelected && <Check className="w-3.5 h-3.5 text-[#701A33]" />}
+                {isSelected && <Check className="w-3.5 h-3.5 text-[#003835]" />}
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* 2. Category Filter (Amazon / Flipkart Checkbox List) */}
-      <div className="space-y-3 pb-6 border-b border-[#F2E1E6]">
+      {/* 2. Category Filter */}
+      <div className="space-y-3 pb-6 border-b border-gray-100">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#7A646E]">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
             Category
           </span>
           {activeCategory !== 'All' && (
             <button
+              type="button"
               onClick={() => handleCategoryClick('All')}
-              className="text-[11px] text-[#701A33] hover:underline"
+              className="text-[11px] text-[#003835] hover:underline font-medium"
             >
               Clear
             </button>
@@ -320,17 +306,18 @@ export const CatalogPage: React.FC = () => {
             return (
               <button
                 key={cat}
+                type="button"
                 onClick={() => handleCategoryClick(cat)}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-[#701A33] text-white font-medium shadow-xs'
-                    : 'text-[#4A3841] hover:bg-[#FCEEF1]/60'
+                    ? 'bg-[#003835] text-white font-semibold shadow-2xs'
+                    : 'text-gray-700 hover:bg-gray-50'
                 }`}
               >
                 <span className="truncate">{cat}</span>
                 <span
                   className={`text-[11px] px-2 py-0.5 rounded-full ${
-                    isSelected ? 'bg-white/20 text-white' : 'text-[#7A646E] bg-[#F7E6EB]'
+                    isSelected ? 'bg-white/20 text-white' : 'text-gray-500 bg-gray-100'
                   }`}
                 >
                   {count}
@@ -342,15 +329,16 @@ export const CatalogPage: React.FC = () => {
       </div>
 
       {/* 3. Skin Concern Filter */}
-      <div className="space-y-3 pb-6 border-b border-[#F2E1E6]">
+      <div className="space-y-3 pb-6 border-b border-gray-100">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#7A646E]">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
             Skin Concern
           </span>
           {activeConcern && (
             <button
+              type="button"
               onClick={() => handleConcernClick(null)}
-              className="text-[11px] text-[#701A33] hover:underline"
+              className="text-[11px] text-[#003835] hover:underline font-medium"
             >
               Clear
             </button>
@@ -363,15 +351,16 @@ export const CatalogPage: React.FC = () => {
             return (
               <button
                 key={con.label}
+                type="button"
                 onClick={() => handleConcernClick(con.value)}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-[#FCEEF1] text-[#701A33] font-semibold border border-[#E8BEC5]'
-                    : 'text-[#55424B] hover:bg-[#FDF7F8]'
+                    ? 'bg-[#E6F4F1] text-[#003835] font-semibold border border-[#003835]/20'
+                    : 'text-gray-700 hover:bg-gray-50'
                 }`}
               >
                 <span className="truncate">{con.label}</span>
-                {isSelected && <Check className="w-3.5 h-3.5 text-[#701A33]" />}
+                {isSelected && <Check className="w-3.5 h-3.5 text-[#003835]" />}
               </button>
             );
           })}
@@ -380,7 +369,7 @@ export const CatalogPage: React.FC = () => {
 
       {/* 4. Customer Rating Filter */}
       <div className="space-y-3">
-        <span className="text-xs font-bold uppercase tracking-wider text-[#7A646E]">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
           Customer Rating
         </span>
         <div className="space-y-1.5">
@@ -394,17 +383,18 @@ export const CatalogPage: React.FC = () => {
             return (
               <button
                 key={item.stars}
+                type="button"
                 onClick={() => setMinRating(item.stars)}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-[#FCEEF1] text-[#701A33] font-semibold border border-[#E8BEC5]'
-                    : 'text-[#55424B] hover:bg-[#FDF7F8]'
+                    ? 'bg-[#E6F4F1] text-[#003835] font-semibold border border-[#003835]/20'
+                    : 'text-gray-700 hover:bg-gray-50'
                 }`}
               >
                 <div className="flex items-center space-x-1.5">
                   {item.stars > 0 ? (
                     <>
-                      <div className="flex items-center text-[#D4A359]">
+                      <div className="flex items-center text-amber-400">
                         {[...Array(5)].map((_, i) => (
                           <Star
                             key={i}
@@ -420,7 +410,7 @@ export const CatalogPage: React.FC = () => {
                     <span>{item.label}</span>
                   )}
                 </div>
-                {isSelected && <Check className="w-3.5 h-3.5 text-[#701A33]" />}
+                {isSelected && <Check className="w-3.5 h-3.5 text-[#003835]" />}
               </button>
             );
           })}
@@ -430,18 +420,18 @@ export const CatalogPage: React.FC = () => {
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       {/* Breadcrumb Navigation */}
-      <nav className="text-xs text-[#7A646E] mb-3 flex items-center space-x-2">
-        <Link to="/" className="hover:text-[#701A33] transition-colors">
+      <nav className="text-xs text-gray-500 mb-3 flex items-center space-x-2">
+        <Link to="/" className="hover:text-[#003835] transition-colors">
           Home
         </Link>
         <span>/</span>
-        <span className="text-[#1E0A12] font-medium">Catalog</span>
+        <span className="text-[#111827] font-medium">Catalog</span>
         {activeCategory !== 'All' && (
           <>
             <span>/</span>
-            <span className="text-[#701A33] font-semibold">{activeCategory}</span>
+            <span className="text-[#003835] font-semibold">{activeCategory}</span>
           </>
         )}
       </nav>
@@ -449,23 +439,24 @@ export const CatalogPage: React.FC = () => {
       {/* Page Title & Subtitle */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
         <div>
-          <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#1E0A12] tracking-tight">
-            Curated Formulations
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#111827] tracking-tight">
+            All Products & Formulations
           </h1>
-          <p className="text-xs sm:text-sm text-[#7A646E] mt-1 max-w-2xl font-sans">
+          <p className="text-xs sm:text-sm text-[#6B7280] mt-1 max-w-2xl">
             Science-backed dermatological skincare, active cellular serums, and everyday radiance essentials.
           </p>
         </div>
-        <span className="text-xs text-[#7A646E] font-medium whitespace-nowrap">
-          Showing <strong>{filteredProducts.length}</strong> formulations
+        <span className="text-xs text-gray-500 font-medium whitespace-nowrap">
+          Showing <strong>{filteredProducts.length}</strong> products
         </span>
       </div>
 
-      {/* Top Filter & Search Action Bar (Flipkart & Amazon Style) */}
+      {/* Top Filter & Search Action Bar */}
       <div className="mb-6 space-y-3">
         <div className="flex items-center gap-3">
           {/* Side Filter Toggle Button */}
           <button
+            type="button"
             onClick={() => {
               if (window.innerWidth < 1024) {
                 setIsMobileDrawerOpen(true);
@@ -473,16 +464,16 @@ export const CatalogPage: React.FC = () => {
                 setIsDesktopSidebarOpen(!isDesktopSidebarOpen);
               }
             }}
-            className={`inline-flex items-center space-x-2 px-4 py-2.5 rounded-full text-xs font-semibold tracking-wide transition-all cursor-pointer shadow-xs border ${
+            className={`inline-flex items-center space-x-2 px-4 py-2.5 rounded-full text-xs font-bold tracking-wide transition-all cursor-pointer shadow-2xs border ${
               activeFiltersCount > 0
-                ? 'bg-[#701A33] text-white border-[#701A33]'
-                : 'bg-white text-[#1E0A12] border-[#EED9DF] hover:border-[#701A33]'
+                ? 'bg-[#0B1324] text-white border-[#0B1324]'
+                : 'bg-white text-[#111827] border-gray-200 hover:border-[#003835]'
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
             <span>Filters</span>
             {activeFiltersCount > 0 && (
-              <span className="ml-1 w-5 h-5 rounded-full bg-white text-[#701A33] text-[10px] font-bold flex items-center justify-center">
+              <span className="ml-1 w-5 h-5 rounded-full bg-white text-[#0B1324] text-[10px] font-bold flex items-center justify-center">
                 {activeFiltersCount}
               </span>
             )}
@@ -493,7 +484,7 @@ export const CatalogPage: React.FC = () => {
             <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
-              placeholder="Search formulations, active ingredients (e.g. Glutathione, Azelaic Acid)..."
+              placeholder="Search formulations, brands, active ingredients..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -505,10 +496,11 @@ export const CatalogPage: React.FC = () => {
                 }
                 setSearchParams(newParams);
               }}
-              className="w-full pl-10 pr-9 py-2.5 rounded-full bg-white border border-[#EED9DF] text-xs text-[#1E0A12] placeholder:text-gray-400 focus:outline-none focus:border-[#701A33] transition-colors"
+              className="w-full pl-10 pr-9 py-2.5 rounded-full bg-white border border-gray-200 text-xs text-[#111827] placeholder:text-gray-400 focus:outline-none focus:border-[#003835] transition-colors"
             />
             {searchQuery && (
               <button
+                type="button"
                 onClick={() => {
                   setSearchQuery('');
                   const newParams = new URLSearchParams(searchParams);
@@ -527,7 +519,7 @@ export const CatalogPage: React.FC = () => {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
-              className="appearance-none bg-white border border-[#EED9DF] rounded-full pl-4 pr-9 py-2.5 text-xs font-medium text-[#1E0A12] focus:outline-none focus:border-[#701A33] cursor-pointer"
+              className="appearance-none bg-white border border-gray-200 rounded-full pl-4 pr-9 py-2.5 text-xs font-medium text-[#111827] focus:outline-none focus:border-[#003835] cursor-pointer"
             >
               <option value="featured">Sort by: Featured</option>
               <option value="rating">Highest Rated</option>
@@ -538,16 +530,16 @@ export const CatalogPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Mobile Sort By (under search if on mobile) */}
+        {/* Mobile Sort By */}
         <div className="sm:hidden flex items-center justify-between pt-1">
-          <span className="text-xs text-[#7A646E]">
+          <span className="text-xs text-gray-500">
             {filteredProducts.length} items found
           </span>
           <div className="relative">
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
-              className="appearance-none bg-white border border-[#EED9DF] rounded-full pl-3 pr-8 py-1.5 text-xs font-medium text-[#1E0A12] focus:outline-none focus:border-[#701A33]"
+              className="appearance-none bg-white border border-gray-200 rounded-full pl-3 pr-8 py-1.5 text-xs font-medium text-[#111827] focus:outline-none focus:border-[#003835]"
             >
               <option value="featured">Featured</option>
               <option value="rating">Top Rated</option>
@@ -558,86 +550,70 @@ export const CatalogPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Active Filter Chips (Amazon / Flipkart Style) */}
+        {/* Active Filter Chips */}
         {activeFiltersCount > 0 && (
-          <div className="flex flex-wrap items-center gap-2 pt-2 text-xs text-[#7A646E]">
-            <span className="text-[11px] font-semibold text-[#1E0A12]">Active Filters:</span>
+          <div className="flex flex-wrap items-center gap-2 pt-2 text-xs text-gray-600">
+            <span className="text-[11px] font-semibold text-[#111827]">Active Filters:</span>
             {activeCategory !== 'All' && (
-              <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-[#FCEEF1] text-[#701A33] font-medium text-[11px] border border-[#E8BEC5]">
+              <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-[#E6F4F1] text-[#003835] font-medium text-[11px] border border-[#003835]/20">
                 <span>Category: {activeCategory}</span>
-                <button
-                  onClick={() => handleCategoryClick('All')}
-                  className="hover:text-black"
-                >
+                <button type="button" onClick={() => handleCategoryClick('All')}>
                   <X className="w-3 h-3" />
                 </button>
               </span>
             )}
             {activeConcern && (
-              <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-[#FCEEF1] text-[#701A33] font-medium text-[11px] border border-[#E8BEC5]">
+              <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-[#E6F4F1] text-[#003835] font-medium text-[11px] border border-[#003835]/20">
                 <span>Concern: {activeConcern}</span>
-                <button
-                  onClick={() => handleConcernClick(null)}
-                  className="hover:text-black"
-                >
+                <button type="button" onClick={() => handleConcernClick(null)}>
                   <X className="w-3 h-3" />
                 </button>
               </span>
             )}
             {priceBracket !== 'all' && (
-              <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-[#FCEEF1] text-[#701A33] font-medium text-[11px] border border-[#E8BEC5]">
-                <span>
-                  Price: {priceBrackets.find((b) => b.id === priceBracket)?.label}
-                </span>
-                <button
-                  onClick={() => handlePriceBracketClick('all')}
-                  className="hover:text-black"
-                >
+              <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-[#E6F4F1] text-[#003835] font-medium text-[11px] border border-[#003835]/20">
+                <span>Price: {priceBrackets.find((b) => b.id === priceBracket)?.label}</span>
+                <button type="button" onClick={() => handlePriceBracketClick('all')}>
                   <X className="w-3 h-3" />
                 </button>
               </span>
             )}
             {priceBracket === 'all' && priceMax < 100 && (
-              <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-[#FCEEF1] text-[#701A33] font-medium text-[11px] border border-[#E8BEC5]">
+              <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-[#E6F4F1] text-[#003835] font-medium text-[11px] border border-[#003835]/20">
                 <span>Under ${priceMax}</span>
-                <button
-                  onClick={() => setPriceMax(100)}
-                  className="hover:text-black"
-                >
+                <button type="button" onClick={() => setPriceMax(100)}>
                   <X className="w-3 h-3" />
                 </button>
               </span>
             )}
             {minRating > 0 && (
-              <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-[#FCEEF1] text-[#701A33] font-medium text-[11px] border border-[#E8BEC5]">
+              <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-[#E6F4F1] text-[#003835] font-medium text-[11px] border border-[#003835]/20">
                 <span>{minRating}★ & Above</span>
-                <button
-                  onClick={() => setMinRating(0)}
-                  className="hover:text-black"
-                >
+                <button type="button" onClick={() => setMinRating(0)}>
                   <X className="w-3 h-3" />
                 </button>
               </span>
             )}
             {searchQuery && (
-              <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-[#FCEEF1] text-[#701A33] font-medium text-[11px] border border-[#E8BEC5]">
+              <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-[#E6F4F1] text-[#003835] font-medium text-[11px] border border-[#003835]/20">
                 <span>Search: "{searchQuery}"</span>
                 <button
+                  type="button"
                   onClick={() => {
                     setSearchQuery('');
                     const newParams = new URLSearchParams(searchParams);
                     newParams.delete('search');
                     setSearchParams(newParams);
                   }}
-                  className="hover:text-black"
                 >
                   <X className="w-3 h-3" />
                 </button>
               </span>
             )}
             <button
+              type="button"
               onClick={resetAllFilters}
-              className="text-[11px] text-[#701A33] hover:underline font-semibold ml-1"
+              className="text-[11px] text-[#003835] hover:underline font-semibold ml-1"
             >
               Clear All
             </button>
@@ -647,26 +623,25 @@ export const CatalogPage: React.FC = () => {
 
       {/* Main Content Layout: Side Filter Panel + Product Grid */}
       <div className="flex gap-8 items-start">
-        {/* Desktop Sticky Side Filter Panel */}
         {isDesktopSidebarOpen && (
-          <aside className="hidden lg:block w-72 shrink-0 sticky top-24 bg-white rounded-3xl border border-[#EED9DF] p-6 shadow-xs">
+          <aside className="hidden lg:block w-72 shrink-0 sticky top-28 bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs">
             {renderFilterPanel()}
           </aside>
         )}
 
-        {/* Product Grid Area */}
         <div className="flex-1 min-w-0">
           {filteredProducts.length === 0 ? (
-            <div className="text-center py-20 bg-white rounded-3xl border border-[#EED9DF] p-8 space-y-4">
-              <p className="text-base font-serif text-[#1E0A12]">
-                No formulations matched your specific criteria.
+            <div className="text-center py-20 bg-white rounded-2xl border border-gray-200 p-8 space-y-4">
+              <p className="text-base font-bold text-[#111827]">
+                No products matched your criteria.
               </p>
-              <p className="text-xs text-[#7A646E] max-w-md mx-auto">
-                Try adjusting your search terms, changing price range, or resetting filters to browse our full clinical line.
+              <p className="text-xs text-gray-500 max-w-md mx-auto">
+                Try adjusting your search terms, changing price range, or resetting filters.
               </p>
               <button
+                type="button"
                 onClick={resetAllFilters}
-                className="px-6 py-2.5 rounded-full bg-[#701A33] text-white text-xs font-semibold uppercase tracking-wider hover:bg-[#520B1E] transition-colors"
+                className="px-6 py-2.5 rounded-full bg-[#0B1324] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#003835] transition-colors"
               >
                 Reset All Filters
               </button>
@@ -675,118 +650,37 @@ export const CatalogPage: React.FC = () => {
             <div
               className={`grid grid-cols-2 ${
                 isDesktopSidebarOpen
-                  ? 'sm:grid-cols-2 lg:grid-cols-3'
-                  : 'sm:grid-cols-3 lg:grid-cols-4'
-              } gap-4 sm:gap-6`}
+                  ? 'sm:grid-cols-2 lg:grid-cols-4'
+                  : 'sm:grid-cols-3 lg:grid-cols-5'
+              } gap-3 sm:gap-4`}
             >
-              {filteredProducts.map((p) => {
-                const inWishlist = isInWishlist(p.id);
-                return (
-                  <div
-                    key={p.id}
-                    className="group bg-white rounded-2xl sm:rounded-3xl border border-[#EED9DF] overflow-hidden flex flex-col justify-between hover:shadow-lg hover:border-[#D48D9E] transition-all duration-300"
-                  >
-                    {/* Top Image Box */}
-                    <div
-                      className="relative aspect-square w-full overflow-hidden bg-[#FDF7F8] p-4 flex items-center justify-center cursor-pointer"
-                      onClick={() => navigate(`/product/${p.id}`)}
-                    >
-                      <img
-                        src={p.image}
-                        alt={p.name}
-                        className="w-full h-full object-contain transform duration-500 group-hover:scale-105"
-                      />
-
-                      {/* Badge */}
-                      {p.tag && (
-                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase bg-white/95 text-[#701A33] border border-[#E8BEC5] shadow-xs">
-                          {p.tag}
-                        </span>
-                      )}
-
-                      {/* Wishlist Button */}
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleWishlist(p.id);
-                        }}
-                        className={`absolute top-3 right-3 p-2 rounded-full backdrop-blur-xs transition-colors ${
-                          inWishlist
-                            ? 'bg-rose-50 text-rose-600'
-                            : 'bg-white/90 text-gray-400 hover:text-rose-500'
-                        }`}
-                      >
-                        <Heart className={`w-4 h-4 ${inWishlist ? 'fill-current' : ''}`} />
-                      </button>
-                    </div>
-
-                    {/* Content */}
-                    <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between space-y-3">
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[10px] uppercase font-bold tracking-wider text-[#8B2C47]">
-                          <span>{p.category}</span>
-                          <span className="text-[#D4A359] flex items-center space-x-1">
-                            <Star className="w-3 h-3 fill-current inline" />
-                            <span>{p.rating}</span>
-                          </span>
-                        </div>
-
-                        <h3
-                          onClick={() => navigate(`/product/${p.id}`)}
-                          className="font-serif text-sm sm:text-base font-semibold text-[#1E0A12] group-hover:text-[#701A33] transition-colors line-clamp-1 cursor-pointer"
-                        >
-                          {p.name}
-                        </h3>
-                        <p className="text-xs text-[#7A646E] line-clamp-2 leading-relaxed">
-                          {p.subTitle}
-                        </p>
-                      </div>
-
-                      {/* Price & Add to Bag */}
-                      <div className="pt-2 border-t border-[#F7E6EB] flex items-center justify-between">
-                        <div>
-                          <span className="text-sm sm:text-base font-bold text-[#1E0A12]">
-                            ${p.price}
-                          </span>
-                          {p.originalPrice && (
-                            <span className="text-xs text-gray-400 line-through ml-1.5">
-                              ${p.originalPrice}
-                            </span>
-                          )}
-                        </div>
-
-                        <button
-                          onClick={() => addToCart(p, 1)}
-                          className="p-2 sm:px-3 sm:py-1.5 rounded-full bg-[#701A33] hover:bg-[#520B1E] text-white text-xs font-medium flex items-center space-x-1.5 transition-colors shadow-xs"
-                          title="Add to Bag"
-                        >
-                          <ShoppingBag className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Add</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+              {filteredProducts.map((p) => (
+                <StoreProductCard
+                  key={p.id}
+                  product={p}
+                  onOpenDetail={(id) => navigate(`/product/${id}`)}
+                />
+              ))}
             </div>
           )}
 
-          {/* Under Page Quick Price Filter Section (Flipkart / Amazon Style) */}
-          <div className="mt-14 p-6 sm:p-8 bg-gradient-to-r from-[#FDF7F8] via-[#FAF0F3] to-[#F5E6EB] rounded-3xl border border-[#EED9DF]">
+          {/* Under Page Quick Price Filter Section */}
+          <div className="mt-12 p-6 sm:p-8 bg-[#F8FAFC] rounded-2xl border border-gray-200">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
               <div>
-                <h3 className="font-serif text-lg font-semibold text-[#1E0A12] flex items-center space-x-2">
-                  <DollarSign className="w-5 h-5 text-[#701A33]" />
+                <h3 className="text-lg font-bold text-[#111827] flex items-center space-x-2">
+                  <DollarSign className="w-5 h-5 text-[#003835]" />
                   <span>Shop by Price Range</span>
                 </h3>
-                <p className="text-xs text-[#7A646E] mt-0.5">
+                <p className="text-xs text-gray-500 mt-0.5">
                   Browse authentic skincare tailored to your personal beauty budget.
                 </p>
               </div>
               {priceBracket !== 'all' && (
                 <button
+                  type="button"
                   onClick={() => handlePriceBracketClick('all')}
-                  className="text-xs font-semibold text-[#701A33] hover:underline"
+                  className="text-xs font-semibold text-[#003835] hover:underline"
                 >
                   View All Prices
                 </button>
@@ -804,20 +698,21 @@ export const CatalogPage: React.FC = () => {
                 return (
                   <button
                     key={bracket.id}
+                    type="button"
                     onClick={() => {
                       handlePriceBracketClick(bracket.id);
-                      window.scrollTo({ top: 200, behavior: 'smooth' });
+                      window.scrollTo({ top: 180, behavior: 'smooth' });
                     }}
-                    className={`p-4 rounded-2xl text-left transition-all border ${
+                    className={`p-4 rounded-xl text-left transition-all border cursor-pointer ${
                       active
-                        ? 'bg-[#701A33] text-white border-[#701A33] shadow-md'
-                        : 'bg-white text-[#1E0A12] border-[#EED9DF] hover:border-[#D48D9E] hover:shadow-xs'
+                        ? 'bg-[#003835] text-white border-[#003835] shadow-md'
+                        : 'bg-white text-[#111827] border-gray-200 hover:border-[#003835]'
                     }`}
                   >
                     <span className="block text-sm font-bold">{bracket.label}</span>
                     <span
                       className={`block text-[11px] mt-0.5 ${
-                        active ? 'text-rose-100' : 'text-[#7A646E]'
+                        active ? 'text-emerald-100' : 'text-gray-500'
                       }`}
                     >
                       {bracket.desc}
@@ -830,31 +725,27 @@ export const CatalogPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Mobile Slide-Over Filter Drawer (Flipkart / Amazon Mobile Experience) */}
+      {/* Mobile Slide-Over Filter Drawer */}
       {isMobileDrawerOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          {/* Backdrop */}
           <div
             className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
             onClick={() => setIsMobileDrawerOpen(false)}
           />
 
-          {/* Drawer Panel */}
-          <div className="relative ml-auto w-full max-w-xs sm:max-w-sm bg-white h-full shadow-2xl flex flex-col z-10 animate-in slide-in-from-right duration-300">
-            {/* Drawer Top Header */}
-            <div className="flex items-center justify-between p-4 border-b border-[#F2E1E6]">
+          <div className="relative ml-auto w-full max-w-xs sm:max-w-sm bg-white h-full shadow-2xl flex flex-col z-10">
+            <div className="flex items-center justify-between p-4 border-b border-gray-100">
               <div className="flex items-center space-x-2">
-                <SlidersHorizontal className="w-4 h-4 text-[#701A33]" />
-                <span className="font-serif font-semibold text-base text-[#1E0A12]">
-                  Filters
-                </span>
+                <SlidersHorizontal className="w-4 h-4 text-[#003835]" />
+                <span className="font-bold text-base text-[#111827]">Filters</span>
                 {activeFiltersCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#701A33] text-white">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#003835] text-white">
                     {activeFiltersCount}
                   </span>
                 )}
               </div>
               <button
+                type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
                 className="p-1 rounded-full text-gray-400 hover:text-black hover:bg-gray-100"
               >
@@ -862,22 +753,20 @@ export const CatalogPage: React.FC = () => {
               </button>
             </div>
 
-            {/* Scrollable Filters Content */}
-            <div className="flex-1 overflow-y-auto p-5">
-              {renderFilterPanel()}
-            </div>
+            <div className="flex-1 overflow-y-auto p-5">{renderFilterPanel()}</div>
 
-            {/* Sticky Bottom Drawer Actions */}
-            <div className="p-4 border-t border-[#F2E1E6] bg-white flex items-center space-x-3">
+            <div className="p-4 border-t border-gray-100 bg-white flex items-center space-x-3">
               <button
+                type="button"
                 onClick={resetAllFilters}
-                className="flex-1 py-2.5 rounded-full border border-[#EED9DF] text-xs font-semibold text-[#55424B] hover:bg-gray-50 transition-colors"
+                className="flex-1 py-2.5 rounded-full border border-gray-200 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
               >
                 Clear All
               </button>
               <button
+                type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
-                className="flex-1 py-2.5 rounded-full bg-[#701A33] text-white text-xs font-semibold hover:bg-[#520B1E] transition-colors shadow-xs"
+                className="flex-1 py-2.5 rounded-full bg-[#0B1324] text-white text-xs font-bold hover:bg-[#003835] transition-colors shadow-xs"
               >
                 Apply ({filteredProducts.length})
               </button>

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+﻿import React, { useState, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useShop } from '../context/ShopContext';
 import { Product, OrderStatus, Coupon } from '../types';
@@ -404,16 +404,16 @@ export const AdminPage: React.FC = () => {
           <Shield className="w-8 h-8" />
         </div>
         <div>
-          <h2 className="font-serif text-2xl font-bold text-[#1E0A12]">
+          <h2 className="font-serif text-2xl font-bold text-[#111827]">
             Admin Privileges Required
           </h2>
-          <p className="text-xs text-[#7A646E] mt-1">
+          <p className="text-xs text-[#6B7280] mt-1">
             You must be signed in with an authorized store administrator account to view the Grace Beauty Store operations dashboard.
           </p>
         </div>
         <button
           onClick={loginAsDemoAdmin}
-          className="w-full py-3 rounded-full bg-[#701A33] hover:bg-[#520B1E] text-white text-xs font-bold uppercase tracking-wider transition-colors shadow-md cursor-pointer"
+          className="w-full py-3 rounded-full bg-[#003835] hover:bg-[#002C2A] text-white text-xs font-bold uppercase tracking-wider transition-colors shadow-md cursor-pointer"
         >
           ⚡ Sign In as Demo Admin
         </button>
@@ -509,28 +509,28 @@ export const AdminPage: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8 pb-6 border-b border-[#F2E1E6]">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8 pb-6 border-b border-[#F3F4F6]">
         <div>
-          <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-[#701A33] mb-1">
+          <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-[#003835] mb-1">
             <Shield className="w-4 h-4" />
             <span>Store Operations</span>
           </div>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#1E0A12]">
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#111827]">
             Grace Beauty Admin Dashboard
           </h1>
-          <p className="text-xs text-[#7A646E] mt-0.5">
+          <p className="text-xs text-[#6B7280] mt-0.5">
             Manage live inventory, customer orders, fulfillment pipelines, and promotional campaigns.
           </p>
         </div>
 
         {/* Tab Buttons */}
-        <div className="flex p-1 bg-[#FAF0F3] rounded-full border border-[#E8BEC5] text-xs font-semibold">
+        <div className="flex p-1 bg-[#F1F5F9] rounded-full border border-[#CBD5E1] text-xs font-semibold">
           <button
             onClick={() => setActiveTab('dashboard')}
             className={`px-4 py-2 rounded-full transition-all cursor-pointer ${
               activeTab === 'dashboard'
-                ? 'bg-[#701A33] text-white shadow-xs'
-                : 'text-[#55424B] hover:text-[#701A33]'
+                ? 'bg-[#003835] text-white shadow-xs'
+                : 'text-[#374151] hover:text-[#003835]'
             }`}
           >
             Dashboard
@@ -539,8 +539,8 @@ export const AdminPage: React.FC = () => {
             onClick={() => setActiveTab('products')}
             className={`px-4 py-2 rounded-full transition-all cursor-pointer ${
               activeTab === 'products'
-                ? 'bg-[#701A33] text-white shadow-xs'
-                : 'text-[#55424B] hover:text-[#701A33]'
+                ? 'bg-[#003835] text-white shadow-xs'
+                : 'text-[#374151] hover:text-[#003835]'
             }`}
           >
             Products ({products.length})
@@ -549,8 +549,8 @@ export const AdminPage: React.FC = () => {
             onClick={() => setActiveTab('orders')}
             className={`px-4 py-2 rounded-full transition-all cursor-pointer ${
               activeTab === 'orders'
-                ? 'bg-[#701A33] text-white shadow-xs'
-                : 'text-[#55424B] hover:text-[#701A33]'
+                ? 'bg-[#003835] text-white shadow-xs'
+                : 'text-[#374151] hover:text-[#003835]'
             }`}
           >
             Orders ({orders.length})
@@ -559,8 +559,8 @@ export const AdminPage: React.FC = () => {
             onClick={() => setActiveTab('coupons')}
             className={`px-4 py-2 rounded-full transition-all cursor-pointer ${
               activeTab === 'coupons'
-                ? 'bg-[#701A33] text-white shadow-xs'
-                : 'text-[#55424B] hover:text-[#701A33]'
+                ? 'bg-[#003835] text-white shadow-xs'
+                : 'text-[#374151] hover:text-[#003835]'
             }`}
           >
             Coupons ({coupons.length})
@@ -573,12 +573,12 @@ export const AdminPage: React.FC = () => {
         <div className="space-y-8">
           {/* KPI Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-            <div className="bg-white rounded-3xl border border-[#EED9DF] p-6 shadow-xs space-y-1">
+            <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-1">
               <div className="flex items-center justify-between text-emerald-700">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#7A646E]">Total Sales</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#6B7280]">Total Sales</span>
                 <DollarSign className="w-4 h-4" />
               </div>
-              <div className="text-2xl sm:text-3xl font-serif font-bold text-[#1E0A12]">
+              <div className="text-2xl sm:text-3xl font-serif font-bold text-[#111827]">
                 ${analytics.totalRevenue.toFixed(2)}
               </div>
               <span className="text-[11px] text-emerald-600 font-medium flex items-center space-x-1">
@@ -587,55 +587,55 @@ export const AdminPage: React.FC = () => {
               </span>
             </div>
 
-            <div className="bg-white rounded-3xl border border-[#EED9DF] p-6 shadow-xs space-y-1">
-              <div className="flex items-center justify-between text-[#701A33]">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#7A646E]">Customer Orders</span>
+            <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-1">
+              <div className="flex items-center justify-between text-[#003835]">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#6B7280]">Customer Orders</span>
                 <ShoppingBag className="w-4 h-4" />
               </div>
-              <div className="text-2xl sm:text-3xl font-serif font-bold text-[#1E0A12]">
+              <div className="text-2xl sm:text-3xl font-serif font-bold text-[#111827]">
                 {analytics.totalOrders}
               </div>
-              <span className="text-[11px] text-[#7A646E]">
+              <span className="text-[11px] text-[#6B7280]">
                 {analytics.processingOrdersCount} pending dispatch
               </span>
             </div>
 
-            <div className="bg-white rounded-3xl border border-[#EED9DF] p-6 shadow-xs space-y-1">
+            <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-1">
               <div className="flex items-center justify-between text-blue-700">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#7A646E]">Active Products</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#6B7280]">Active Products</span>
                 <Package className="w-4 h-4" />
               </div>
-              <div className="text-2xl sm:text-3xl font-serif font-bold text-[#1E0A12]">
+              <div className="text-2xl sm:text-3xl font-serif font-bold text-[#111827]">
                 {analytics.totalProducts}
               </div>
-              <span className="text-[11px] text-[#7A646E]">
+              <span className="text-[11px] text-[#6B7280]">
                 100% Authentic Catalog
               </span>
             </div>
 
-            <div className="bg-white rounded-3xl border border-[#EED9DF] p-6 shadow-xs space-y-1">
+            <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-1">
               <div className="flex items-center justify-between text-purple-700">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#7A646E]">Active Discounts</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#6B7280]">Active Discounts</span>
                 <Percent className="w-4 h-4" />
               </div>
-              <div className="text-2xl sm:text-3xl font-serif font-bold text-[#1E0A12]">
+              <div className="text-2xl sm:text-3xl font-serif font-bold text-[#111827]">
                 {coupons.filter((c) => c.isActive).length}
               </div>
-              <span className="text-[11px] text-[#7A646E]">
+              <span className="text-[11px] text-[#6B7280]">
                 Live Promotions
               </span>
             </div>
           </div>
 
           {/* Recent Orders Overview */}
-          <div className="bg-white rounded-3xl border border-[#EED9DF] p-6 shadow-xs space-y-4">
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-serif text-lg font-semibold text-[#1E0A12]">
+              <h2 className="font-serif text-lg font-semibold text-[#111827]">
                 Recent Customer Orders
               </h2>
               <button
                 onClick={() => setActiveTab('orders')}
-                className="text-xs font-semibold text-[#701A33] hover:underline"
+                className="text-xs font-semibold text-[#003835] hover:underline"
               >
                 View All Orders →
               </button>
@@ -644,7 +644,7 @@ export const AdminPage: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-[#F2E1E6] text-[#7A646E] uppercase tracking-wider text-[10px]">
+                  <tr className="border-b border-[#F3F4F6] text-[#6B7280] uppercase tracking-wider text-[10px]">
                     <th className="pb-3 font-semibold">Order</th>
                     <th className="pb-3 font-semibold">Customer</th>
                     <th className="pb-3 font-semibold">Date</th>
@@ -654,29 +654,29 @@ export const AdminPage: React.FC = () => {
                     <th className="pb-3 font-semibold text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F2E1E6]">
+                <tbody className="divide-y divide-[#F3F4F6]">
                   {orders.slice(0, 5).map((ord) => (
-                    <tr key={ord.id} className="hover:bg-[#FDF7F8] transition-colors">
-                      <td className="py-3 font-mono font-bold text-[#701A33]">
+                    <tr key={ord.id} className="hover:bg-[#F8FAFC] transition-colors">
+                      <td className="py-3 font-mono font-bold text-[#003835]">
                         #{ord.orderNumber}
                       </td>
-                      <td className="py-3 font-medium text-[#1E0A12]">
+                      <td className="py-3 font-medium text-[#111827]">
                         {ord.customerName}
                       </td>
-                      <td className="py-3 text-[#7A646E]">
+                      <td className="py-3 text-[#6B7280]">
                         {new Date(ord.createdAt).toLocaleDateString()}
                       </td>
-                      <td className="py-3 font-bold text-[#1E0A12]">
+                      <td className="py-3 font-bold text-[#111827]">
                         ${ord.total.toFixed(2)}
                       </td>
-                      <td className="py-3 capitalize text-[#55424B]">
+                      <td className="py-3 capitalize text-[#374151]">
                         {ord.paymentMethod === 'cod' ? 'COD (Pending)' : 'Card (Paid)'}
                       </td>
                       <td className="py-3">
                         <select
                           value={ord.orderStatus}
                           onChange={(e) => updateOrderStatus(ord.id, e.target.value as OrderStatus)}
-                          className="bg-white border border-[#EED9DF] rounded-lg px-2 py-1 text-xs font-semibold focus:outline-none focus:border-[#701A33] cursor-pointer"
+                          className="bg-white border border-[#E5E7EB] rounded-lg px-2 py-1 text-xs font-semibold focus:outline-none focus:border-[#003835] cursor-pointer"
                         >
                           <option value="processing">Processing</option>
                           <option value="shipped">Shipped</option>
@@ -687,7 +687,7 @@ export const AdminPage: React.FC = () => {
                       <td className="py-3 text-right">
                         <button
                           onClick={() => setSelectedOrder(ord)}
-                          className="p-1 rounded-lg text-gray-400 hover:text-[#701A33] hover:bg-rose-50"
+                          className="p-1 rounded-lg text-gray-400 hover:text-[#003835] hover:bg-rose-50"
                         >
                           <Eye className="w-4 h-4" />
                         </button>
@@ -712,13 +712,13 @@ export const AdminPage: React.FC = () => {
                 value={productSearch}
                 onChange={(e) => setProductSearch(e.target.value)}
                 placeholder="Search products by name or category..."
-                className="w-full pl-10 pr-4 py-2 rounded-full bg-white border border-[#EED9DF] text-xs focus:outline-none focus:border-[#701A33]"
+                className="w-full pl-10 pr-4 py-2 rounded-full bg-white border border-[#E5E7EB] text-xs focus:outline-none focus:border-[#003835]"
               />
             </div>
 
             <button
               onClick={() => setIsAddProductOpen(true)}
-              className="px-5 py-2.5 rounded-full bg-[#701A33] hover:bg-[#520B1E] text-white text-xs font-bold uppercase tracking-wider transition-colors shadow-xs flex items-center justify-center space-x-2 cursor-pointer"
+              className="px-5 py-2.5 rounded-full bg-[#003835] hover:bg-[#002C2A] text-white text-xs font-bold uppercase tracking-wider transition-colors shadow-xs flex items-center justify-center space-x-2 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Add New Product</span>
@@ -726,10 +726,10 @@ export const AdminPage: React.FC = () => {
           </div>
 
           {/* Products Table */}
-          <div className="bg-white rounded-3xl border border-[#EED9DF] p-6 shadow-xs overflow-x-auto">
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[#F2E1E6] text-[#7A646E] uppercase tracking-wider text-[10px]">
+                <tr className="border-b border-[#F3F4F6] text-[#6B7280] uppercase tracking-wider text-[10px]">
                   <th className="pb-3 font-semibold">Product</th>
                   <th className="pb-3 font-semibold">Category</th>
                   <th className="pb-3 font-semibold">Price</th>
@@ -738,20 +738,25 @@ export const AdminPage: React.FC = () => {
                   <th className="pb-3 font-semibold text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F2E1E6]">
+              <tbody className="divide-y divide-[#F3F4F6]">
                 {filteredProducts.map((p) => (
-                  <tr key={p.id} className="hover:bg-[#FDF7F8] transition-colors">
+                  <tr key={p.id} className="hover:bg-[#F8FAFC] transition-colors">
                     <td className="py-3">
                       <div className="flex items-center space-x-3">
+                        <img
+                          src={p.image}
+                          alt={p.name}
+                          className="w-10 h-10 object-contain rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-1"
+                        />
                         <div className="relative shrink-0">
                           <img
                             src={p.image}
                             alt={p.name}
-                            className="w-10 h-10 object-contain rounded-xl bg-[#FDF7F8] border border-[#EED9DF] p-1"
+                            className="w-10 h-10 object-contain rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-1"
                           />
                           {p.gallery && p.gallery.length > 1 && (
                             <span
-                              className="absolute -bottom-1 -right-1 px-1.5 py-0.2 rounded-full bg-[#701A33] text-white text-[9px] font-bold shadow-xs"
+                              className="absolute -bottom-1 -right-1 px-1.5 py-0.2 rounded-full bg-[#003835] text-white text-[9px] font-bold shadow-xs"
                               title={`${p.gallery.length} photos in gallery`}
                             >
                               {p.gallery.length}
@@ -759,23 +764,23 @@ export const AdminPage: React.FC = () => {
                           )}
                         </div>
                         <div className="max-w-xs">
-                          <span className="font-semibold text-[#1E0A12] block truncate">
+                          <span className="font-semibold text-[#111827] block truncate">
                             {p.name}
                           </span>
-                          <span className="text-[11px] text-[#7A646E] block truncate">
+                          <span className="text-[11px] text-[#6B7280] block truncate">
                             {p.subTitle}
                           </span>
                           {p.gallery && p.gallery.length > 1 && (
-                            <span className="text-[9px] text-[#701A33] font-medium block">
+                            <span className="text-[9px] text-[#003835] font-medium block">
                               📸 {p.gallery.length} photos in formulation gallery
                             </span>
                           )}
                         </div>
                       </div>
                     </td>
-                    <td className="py-3 text-[#55424B] font-medium">{p.category}</td>
-                    <td className="py-3 font-bold text-[#1E0A12]">${p.price}</td>
-                    <td className="py-3 text-[#7A646E]">{p.volume}</td>
+                    <td className="py-3 text-[#374151] font-medium">{p.category}</td>
+                    <td className="py-3 font-bold text-[#111827]">${p.price}</td>
+                    <td className="py-3 text-[#6B7280]">{p.volume}</td>
                     <td className="py-3">
                       <button
                         onClick={() => toggleStock(p.id)}
@@ -815,14 +820,14 @@ export const AdminPage: React.FC = () => {
               value={orderSearch}
               onChange={(e) => setOrderSearch(e.target.value)}
               placeholder="Search by order #, customer name or email..."
-              className="w-full pl-10 pr-4 py-2 rounded-full bg-white border border-[#EED9DF] text-xs focus:outline-none focus:border-[#701A33]"
+              className="w-full pl-10 pr-4 py-2 rounded-full bg-white border border-[#E5E7EB] text-xs focus:outline-none focus:border-[#003835]"
             />
           </div>
 
-          <div className="bg-white rounded-3xl border border-[#EED9DF] p-6 shadow-xs overflow-x-auto">
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[#F2E1E6] text-[#7A646E] uppercase tracking-wider text-[10px]">
+                <tr className="border-b border-[#F3F4F6] text-[#6B7280] uppercase tracking-wider text-[10px]">
                   <th className="pb-3 font-semibold">Order</th>
                   <th className="pb-3 font-semibold">Customer</th>
                   <th className="pb-3 font-semibold">Items</th>
@@ -832,34 +837,34 @@ export const AdminPage: React.FC = () => {
                   <th className="pb-3 font-semibold text-right">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F2E1E6]">
+              <tbody className="divide-y divide-[#F3F4F6]">
                 {filteredOrders.map((ord) => (
-                  <tr key={ord.id} className="hover:bg-[#FDF7F8] transition-colors">
-                    <td className="py-3 font-mono font-bold text-[#701A33]">
+                  <tr key={ord.id} className="hover:bg-[#F8FAFC] transition-colors">
+                    <td className="py-3 font-mono font-bold text-[#003835]">
                       #{ord.orderNumber}
                     </td>
                     <td className="py-3">
-                      <span className="font-semibold text-[#1E0A12] block">
+                      <span className="font-semibold text-[#111827] block">
                         {ord.customerName}
                       </span>
-                      <span className="text-[11px] text-[#7A646E] block">
+                      <span className="text-[11px] text-[#6B7280] block">
                         {ord.customerEmail}
                       </span>
                     </td>
-                    <td className="py-3 text-[#55424B]">
+                    <td className="py-3 text-[#374151]">
                       {ord.items.length} items
                     </td>
-                    <td className="py-3 font-bold text-[#1E0A12]">
+                    <td className="py-3 font-bold text-[#111827]">
                       ${ord.total.toFixed(2)}
                     </td>
-                    <td className="py-3 capitalize text-[#55424B]">
+                    <td className="py-3 capitalize text-[#374151]">
                       {ord.paymentMethod === 'cod' ? 'COD' : 'Card (Paid)'}
                     </td>
                     <td className="py-3">
                       <select
                         value={ord.orderStatus}
                         onChange={(e) => updateOrderStatus(ord.id, e.target.value as OrderStatus)}
-                        className="bg-white border border-[#EED9DF] rounded-lg px-2.5 py-1 text-xs font-semibold focus:outline-none focus:border-[#701A33] cursor-pointer"
+                        className="bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-1 text-xs font-semibold focus:outline-none focus:border-[#003835] cursor-pointer"
                       >
                         <option value="processing">Processing</option>
                         <option value="shipped">Shipped</option>
@@ -870,7 +875,7 @@ export const AdminPage: React.FC = () => {
                     <td className="py-3 text-right">
                       <button
                         onClick={() => setSelectedOrder(ord)}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-[#701A33] hover:bg-rose-50"
+                        className="p-1.5 rounded-lg text-gray-400 hover:text-[#003835] hover:bg-rose-50"
                       >
                         <Eye className="w-4 h-4" />
                       </button>
@@ -887,12 +892,12 @@ export const AdminPage: React.FC = () => {
       {activeTab === 'coupons' && (
         <div className="space-y-6">
           <div className="flex items-center justify-between">
-            <h2 className="font-serif text-lg font-semibold text-[#1E0A12]">
+            <h2 className="font-serif text-lg font-semibold text-[#111827]">
               Active Promotional Discount Codes
             </h2>
             <button
               onClick={() => setIsAddCouponOpen(true)}
-              className="px-5 py-2 rounded-full bg-[#701A33] hover:bg-[#520B1E] text-white text-xs font-bold uppercase tracking-wider transition-colors shadow-xs flex items-center space-x-1.5 cursor-pointer"
+              className="px-5 py-2 rounded-full bg-[#003835] hover:bg-[#002C2A] text-white text-xs font-bold uppercase tracking-wider transition-colors shadow-xs flex items-center space-x-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Create Coupon</span>
@@ -903,10 +908,10 @@ export const AdminPage: React.FC = () => {
             {coupons.map((c) => (
               <div
                 key={c.code}
-                className="bg-white rounded-3xl border border-[#EED9DF] p-6 shadow-xs space-y-3 relative"
+                className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-3 relative"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-base font-bold text-[#701A33] bg-[#FCEEF1] px-3 py-1 rounded-xl border border-[#E8BEC5]">
+                  <span className="font-mono text-base font-bold text-[#003835] bg-[#E6F4F1] px-3 py-1 rounded-xl border border-[#CBD5E1]">
                     {c.code}
                   </span>
                   <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
@@ -914,10 +919,10 @@ export const AdminPage: React.FC = () => {
                   </span>
                 </div>
 
-                <p className="text-xs text-[#55424B] leading-relaxed">{c.description}</p>
-                <p className="text-[11px] text-[#7A646E]">Min. Order Requirement: ${c.minOrder}</p>
+                <p className="text-xs text-[#374151] leading-relaxed">{c.description}</p>
+                <p className="text-[11px] text-[#6B7280]">Min. Order Requirement: ${c.minOrder}</p>
 
-                <div className="pt-2 border-t border-[#F2E1E6] flex justify-end">
+                <div className="pt-2 border-t border-[#F3F4F6] flex justify-end">
                   <button
                     onClick={() => deleteCoupon(c.code)}
                     className="text-gray-400 hover:text-rose-600 p-1"
@@ -944,9 +949,9 @@ export const AdminPage: React.FC = () => {
               setShowGalleryUrlInput(false);
             }}
           />
-          <div className="relative w-full max-w-lg bg-white rounded-3xl p-6 shadow-2xl border border-[#EED9DF] z-10 max-h-[90vh] overflow-y-auto space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#F2E1E6]">
-              <h3 className="font-serif text-lg font-bold text-[#1E0A12]">
+          <div className="relative w-full max-w-lg bg-white rounded-3xl p-6 shadow-2xl border border-[#E5E7EB] z-10 max-h-[90vh] overflow-y-auto space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#F3F4F6]">
+              <h3 className="font-serif text-lg font-bold text-[#111827]">
                 Add Formulation to Catalog
               </h3>
               <button
@@ -964,7 +969,7 @@ export const AdminPage: React.FC = () => {
 
             <form onSubmit={handleCreateProduct} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-[#55424B] mb-1">
+                <label className="block text-xs font-semibold text-[#374151] mb-1">
                   Product Name *
                 </label>
                 <input
@@ -973,12 +978,12 @@ export const AdminPage: React.FC = () => {
                   value={newProd.name}
                   onChange={(e) => setNewProd({ ...newProd, name: e.target.value })}
                   placeholder="e.g. Abib Heartleaf Calming Cream"
-                  className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-3 py-2 text-xs"
+                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#55424B] mb-1">
+                <label className="block text-xs font-semibold text-[#374151] mb-1">
                   Subtitle / Key Ingredient Focus *
                 </label>
                 <input
@@ -987,19 +992,19 @@ export const AdminPage: React.FC = () => {
                   value={newProd.subTitle}
                   onChange={(e) => setNewProd({ ...newProd, subTitle: e.target.value })}
                   placeholder="e.g. Soothing & Barrier Repair"
-                  className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-3 py-2 text-xs"
+                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#55424B] mb-1">
+                  <label className="block text-xs font-semibold text-[#374151] mb-1">
                     Category *
                   </label>
                   <select
                     value={newProd.category}
                     onChange={(e) => setNewProd({ ...newProd, category: e.target.value as any })}
-                    className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-3 py-2 text-xs"
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
                   >
                     <option value="Skincare">Skincare</option>
                     <option value="Serums">Serums</option>
@@ -1011,7 +1016,7 @@ export const AdminPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#55424B] mb-1">
+                  <label className="block text-xs font-semibold text-[#374151] mb-1">
                     Price ($) *
                   </label>
                   <input
@@ -1020,14 +1025,14 @@ export const AdminPage: React.FC = () => {
                     required
                     value={newProd.price}
                     onChange={(e) => setNewProd({ ...newProd, price: Number(e.target.value) })}
-                    className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-3 py-2 text-xs"
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#55424B] mb-1">
+                  <label className="block text-xs font-semibold text-[#374151] mb-1">
                     Volume / Size
                   </label>
                   <input
@@ -1035,18 +1040,18 @@ export const AdminPage: React.FC = () => {
                     value={newProd.volume}
                     onChange={(e) => setNewProd({ ...newProd, volume: e.target.value })}
                     placeholder="e.g. 50ml / 1.7 fl.oz"
-                    className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-3 py-2 text-xs"
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#55424B] mb-1">
+                  <label className="block text-xs font-semibold text-[#374151] mb-1">
                     Product Badge / Tag
                   </label>
                   <select
                     value={newProd.tag}
                     onChange={(e) => setNewProd({ ...newProd, tag: e.target.value as any })}
-                    className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-3 py-2 text-xs"
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
                   >
                     <option value="New">New</option>
                     <option value="Best Seller">Best Seller</option>
@@ -1057,21 +1062,21 @@ export const AdminPage: React.FC = () => {
               </div>
 
               {/* Product Imagery & Dimension Uploader */}
-              <div className="space-y-2 pt-1 border-t border-[#F2E1E6]">
+              <div className="space-y-2 pt-1 border-t border-[#F3F4F6]">
                 <div className="flex items-center justify-between">
-                  <label className="block text-xs font-semibold text-[#55424B]">
+                  <label className="block text-xs font-semibold text-[#374151]">
                     Product Formulation Image *
                   </label>
 
                   {/* Mode Selector */}
-                  <div className="flex p-0.5 bg-[#FAF0F3] rounded-full border border-[#E8BEC5] text-[10px] font-semibold">
+                  <div className="flex p-0.5 bg-[#F1F5F9] rounded-full border border-[#CBD5E1] text-[10px] font-semibold">
                     <button
                       type="button"
                       onClick={() => setImageSourceMode('upload')}
                       className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
                         imageSourceMode === 'upload'
-                          ? 'bg-[#701A33] text-white shadow-2xs'
-                          : 'text-[#55424B] hover:text-[#701A33]'
+                          ? 'bg-[#003835] text-white shadow-2xs'
+                          : 'text-[#374151] hover:text-[#003835]'
                       }`}
                     >
                       📁 Upload File
@@ -1081,8 +1086,8 @@ export const AdminPage: React.FC = () => {
                       onClick={() => setImageSourceMode('url')}
                       className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
                         imageSourceMode === 'url'
-                          ? 'bg-[#701A33] text-white shadow-2xs'
-                          : 'text-[#55424B] hover:text-[#701A33]'
+                          ? 'bg-[#003835] text-white shadow-2xs'
+                          : 'text-[#374151] hover:text-[#003835]'
                       }`}
                     >
                       🔗 Image URL
@@ -1122,25 +1127,25 @@ export const AdminPage: React.FC = () => {
                       onClick={() => fileInputRef.current?.click()}
                       className={`relative rounded-2xl border-2 border-dashed p-4 text-center cursor-pointer transition-all ${
                         isDragging
-                          ? 'border-[#701A33] bg-[#FCEEF1]'
-                          : 'border-[#E8BEC5] hover:border-[#701A33] bg-[#FDF7F8]'
+                          ? 'border-[#003835] bg-[#E6F4F1]'
+                          : 'border-[#CBD5E1] hover:border-[#003835] bg-[#F8FAFC]'
                       }`}
                     >
                       <div className="flex flex-col items-center justify-center space-y-1.5">
-                        <div className="w-10 h-10 rounded-full bg-white border border-[#E8BEC5] text-[#701A33] flex items-center justify-center shadow-2xs">
+                        <div className="w-10 h-10 rounded-full bg-white border border-[#CBD5E1] text-[#003835] flex items-center justify-center shadow-2xs">
                           <UploadCloud className="w-5 h-5" />
                         </div>
                         <div>
-                          <p className="text-xs font-bold text-[#1E0A12]">
+                          <p className="text-xs font-bold text-[#111827]">
                             Click to upload or drag & drop product photo
                           </p>
-                          <p className="text-[11px] text-[#7A646E] mt-0.5">
+                          <p className="text-[11px] text-[#6B7280] mt-0.5">
                             PNG, JPG, or WEBP up to 5MB
                           </p>
                         </div>
 
                         {/* Dimension requirement badge */}
-                        <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-white border border-[#E8BEC5] text-[10px] text-[#701A33] font-medium shadow-2xs">
+                        <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-white border border-[#CBD5E1] text-[10px] text-[#003835] font-medium shadow-2xs">
                           <span>📐 Recommended: <strong>800 × 800 px (1:1 Square)</strong></span>
                         </div>
                       </div>
@@ -1148,8 +1153,8 @@ export const AdminPage: React.FC = () => {
 
                     {/* Live Preview with Dimension Indicator */}
                     {uploadedImagePreview && (
-                      <div className="p-3 bg-white rounded-2xl border border-[#EED9DF] shadow-xs flex items-center space-x-3.5">
-                        <div className="w-16 h-16 rounded-xl bg-[#FDF7F8] border border-[#EED9DF] p-1 flex items-center justify-center shrink-0 overflow-hidden relative group">
+                      <div className="p-3 bg-white rounded-2xl border border-[#E5E7EB] shadow-xs flex items-center space-x-3.5">
+                        <div className="w-16 h-16 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-1 flex items-center justify-center shrink-0 overflow-hidden relative group">
                           <img
                             src={uploadedImagePreview}
                             alt="Preview"
@@ -1159,11 +1164,11 @@ export const AdminPage: React.FC = () => {
 
                         <div className="flex-1 min-w-0 space-y-1">
                           <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-[#1E0A12] truncate block">
+                            <span className="text-xs font-bold text-[#111827] truncate block">
                               {imageMeta?.fileName || 'Selected Product Image'}
                             </span>
                             {imageMeta?.sizeFormatted && (
-                              <span className="text-[10px] text-[#7A646E]">
+                              <span className="text-[10px] text-[#6B7280]">
                                 {imageMeta.sizeFormatted}
                               </span>
                             )}
@@ -1187,7 +1192,7 @@ export const AdminPage: React.FC = () => {
                                     type="button"
                                     onClick={autoSquareAndFit}
                                     disabled={isProcessingImage}
-                                    className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#701A33] text-white hover:bg-[#520B1E] transition-colors shadow-2xs flex items-center space-x-1 cursor-pointer"
+                                    className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#003835] text-white hover:bg-[#002C2A] transition-colors shadow-2xs flex items-center space-x-1 cursor-pointer"
                                     title="Fit onto a clean 800x800 square canvas"
                                   >
                                     <RefreshCw className={`w-2.5 h-2.5 ${isProcessingImage ? 'animate-spin' : ''}`} />
@@ -1197,7 +1202,7 @@ export const AdminPage: React.FC = () => {
                               )}
                             </div>
                           ) : (
-                            <span className="text-[10px] text-[#7A646E]">
+                            <span className="text-[10px] text-[#6B7280]">
                               Default clinical preview
                             </span>
                           )}
@@ -1207,7 +1212,7 @@ export const AdminPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
-                          className="px-2.5 py-1 rounded-full border border-[#EED9DF] hover:border-[#701A33] text-[10px] font-semibold text-[#55424B] hover:text-[#701A33] transition-colors"
+                          className="px-2.5 py-1 rounded-full border border-[#E5E7EB] hover:border-[#003835] text-[10px] font-semibold text-[#374151] hover:text-[#003835] transition-colors"
                         >
                           Replace
                         </button>
@@ -1224,9 +1229,9 @@ export const AdminPage: React.FC = () => {
                         setUploadedImagePreview(e.target.value);
                       }}
                       placeholder="https://example.com/images/product.jpg"
-                      className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-3 py-2 text-xs"
+                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
                     />
-                    <p className="text-[10px] text-[#7A646E] mt-1">
+                    <p className="text-[10px] text-[#6B7280] mt-1">
                       Ensure the URL points to a square 1:1 ratio image (e.g. 800×800px) for optimal display.
                     </p>
                   </div>
@@ -1234,13 +1239,13 @@ export const AdminPage: React.FC = () => {
               </div>
 
               {/* SECTION: MULTIPLE GALLERY IMAGES */}
-              <div className="space-y-2.5 pt-3 border-t border-[#F2E1E6]">
+              <div className="space-y-2.5 pt-3 border-t border-[#F3F4F6]">
                 <div className="flex items-center justify-between">
                   <div>
-                    <label className="block text-xs font-semibold text-[#55424B]">
+                    <label className="block text-xs font-semibold text-[#374151]">
                       Additional Product Gallery Photos
                     </label>
-                    <p className="text-[10px] text-[#7A646E]">
+                    <p className="text-[10px] text-[#6B7280]">
                       Add texture swatches, packaging details, ingredients & alternative angles ({galleryItems.length} added)
                     </p>
                   </div>
@@ -1250,7 +1255,7 @@ export const AdminPage: React.FC = () => {
                       type="button"
                       onClick={() => galleryFileInputRef.current?.click()}
                       disabled={isUploadingGallery}
-                      className="px-2.5 py-1 rounded-full bg-[#FAF0F3] hover:bg-[#F7DCE3] border border-[#E8BEC5] text-[10px] font-bold text-[#701A33] transition-colors flex items-center space-x-1 cursor-pointer"
+                      className="px-2.5 py-1 rounded-full bg-[#F1F5F9] hover:bg-[#F7DCE3] border border-[#CBD5E1] text-[10px] font-bold text-[#003835] transition-colors flex items-center space-x-1 cursor-pointer"
                     >
                       <Plus className="w-3 h-3" />
                       <span>{isUploadingGallery ? 'Uploading...' : 'Upload Photos'}</span>
@@ -1258,7 +1263,7 @@ export const AdminPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setShowGalleryUrlInput((prev) => !prev)}
-                      className="px-2.5 py-1 rounded-full border border-[#E8BEC5] hover:border-[#701A33] text-[10px] font-semibold text-[#55424B] hover:text-[#701A33] transition-colors cursor-pointer"
+                      className="px-2.5 py-1 rounded-full border border-[#CBD5E1] hover:border-[#003835] text-[10px] font-semibold text-[#374151] hover:text-[#003835] transition-colors cursor-pointer"
                     >
                       {showGalleryUrlInput ? 'Close' : 'Add URL'}
                     </button>
@@ -1281,18 +1286,18 @@ export const AdminPage: React.FC = () => {
 
                 {/* Optional URL input row */}
                 {showGalleryUrlInput && (
-                  <div className="flex items-center space-x-2 p-2 bg-[#FAF0F3] rounded-xl border border-[#E8BEC5]">
+                  <div className="flex items-center space-x-2 p-2 bg-[#F1F5F9] rounded-xl border border-[#CBD5E1]">
                     <input
                       type="text"
                       value={galleryUrlInput}
                       onChange={(e) => setGalleryUrlInput(e.target.value)}
                       placeholder="Paste image URL (https://...)"
-                      className="flex-1 bg-white border border-[#EED9DF] rounded-lg px-2.5 py-1.5 text-xs text-[#1E0A12]"
+                      className="flex-1 bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-1.5 text-xs text-[#111827]"
                     />
                     <button
                       type="button"
                       onClick={() => addGalleryFromUrl(galleryUrlInput)}
-                      className="px-3 py-1.5 rounded-lg bg-[#701A33] text-white text-[11px] font-bold hover:bg-[#520B1E] cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-[#003835] text-white text-[11px] font-bold hover:bg-[#002C2A] cursor-pointer"
                     >
                       Add
                     </button>
@@ -1302,13 +1307,13 @@ export const AdminPage: React.FC = () => {
                 {/* Gallery Items Grid / List */}
                 {galleryItems.length > 0 ? (
                   <div className="space-y-2">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-48 overflow-y-auto p-1 bg-[#FDF7F8] rounded-2xl border border-[#EED9DF]">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-48 overflow-y-auto p-1 bg-[#F8FAFC] rounded-2xl border border-[#E5E7EB]">
                       {galleryItems.map((item, idx) => (
                         <div
                           key={item.id}
-                          className="group relative bg-white rounded-xl border border-[#EED9DF] p-2 shadow-2xs hover:shadow-xs transition-all space-y-1.5"
+                          className="group relative bg-white rounded-xl border border-[#E5E7EB] p-2 shadow-2xs hover:shadow-xs transition-all space-y-1.5"
                         >
-                          <div className="relative aspect-square w-full rounded-lg bg-[#FDF7F8] overflow-hidden border border-[#F2E1E6] flex items-center justify-center">
+                          <div className="relative aspect-square w-full rounded-lg bg-[#F8FAFC] overflow-hidden border border-[#F3F4F6] flex items-center justify-center">
                             <img
                               src={item.url}
                               alt={`Gallery ${idx + 1}`}
@@ -1328,7 +1333,7 @@ export const AdminPage: React.FC = () => {
                           </div>
 
                           <div className="space-y-1">
-                            <span className="text-[10px] font-medium text-[#1E0A12] block truncate" title={item.name}>
+                            <span className="text-[10px] font-medium text-[#111827] block truncate" title={item.name}>
                               {item.name}
                             </span>
 
@@ -1342,7 +1347,7 @@ export const AdminPage: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => autoSquareGalleryItem(item.id)}
-                                  className="text-[#701A33] font-bold hover:underline flex items-center space-x-0.5 cursor-pointer"
+                                  className="text-[#003835] font-bold hover:underline flex items-center space-x-0.5 cursor-pointer"
                                   title="Auto-Square to 1:1 format"
                                 >
                                   <RefreshCw className="w-2.5 h-2.5" />
@@ -1353,10 +1358,10 @@ export const AdminPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => makeCover(item.id)}
-                                className="text-[#701A33] hover:text-[#520B1E] font-bold inline-flex items-center space-x-0.5 cursor-pointer"
+                                className="text-[#003835] hover:text-[#002C2A] font-bold inline-flex items-center space-x-0.5 cursor-pointer"
                                 title="Set as primary catalog cover photo"
                               >
-                                <Star className="w-2.5 h-2.5 fill-[#701A33]" />
+                                <Star className="w-2.5 h-2.5 fill-[#003835]" />
                                 <span>Cover</span>
                               </button>
                             </div>
@@ -1365,14 +1370,14 @@ export const AdminPage: React.FC = () => {
                       ))}
                     </div>
 
-                    <div className="flex items-center justify-between px-2 py-1 bg-white rounded-xl border border-[#EED9DF] text-[10px]">
-                      <span className="text-[#55424B]">
+                    <div className="flex items-center justify-between px-2 py-1 bg-white rounded-xl border border-[#E5E7EB] text-[10px]">
+                      <span className="text-[#374151]">
                         Total Views: <strong>1 Cover Photo + {galleryItems.length} Gallery Photos = {galleryItems.length + 1} Visible on Store</strong>
                       </span>
                       <button
                         type="button"
                         onClick={() => galleryFileInputRef.current?.click()}
-                        className="text-[#701A33] font-bold hover:underline cursor-pointer"
+                        className="text-[#003835] font-bold hover:underline cursor-pointer"
                       >
                         + Add More
                       </button>
@@ -1381,9 +1386,9 @@ export const AdminPage: React.FC = () => {
                 ) : (
                   <div
                     onClick={() => galleryFileInputRef.current?.click()}
-                    className="p-3 bg-[#FDF7F8] rounded-xl border border-dashed border-[#E8BEC5] text-center cursor-pointer hover:border-[#701A33] transition-colors"
+                    className="p-3 bg-[#F8FAFC] rounded-xl border border-dashed border-[#CBD5E1] text-center cursor-pointer hover:border-[#003835] transition-colors"
                   >
-                    <p className="text-[11px] font-medium text-[#7A646E]">
+                    <p className="text-[11px] font-medium text-[#6B7280]">
                       Click here to select multiple photos at once, or use the <strong>Upload Photos</strong> button above.
                     </p>
                     <p className="text-[10px] text-[#A08894] mt-0.5">
@@ -1408,7 +1413,7 @@ export const AdminPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2 rounded-full bg-[#701A33] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#520B1E]"
+                  className="px-6 py-2 rounded-full bg-[#003835] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#002C2A]"
                 >
                   Save Formulation
                 </button>
@@ -1425,11 +1430,11 @@ export const AdminPage: React.FC = () => {
             className="fixed inset-0 bg-black/50 backdrop-blur-xs"
             onClick={() => setSelectedOrder(null)}
           />
-          <div className="relative w-full max-w-lg bg-white rounded-3xl p-6 shadow-2xl border border-[#EED9DF] z-10 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#F2E1E6]">
+          <div className="relative w-full max-w-lg bg-white rounded-3xl p-6 shadow-2xl border border-[#E5E7EB] z-10 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#F3F4F6]">
               <div>
-                <span className="text-xs text-[#7A646E] block">Order Details</span>
-                <span className="font-mono text-base font-bold text-[#701A33]">
+                <span className="text-xs text-[#6B7280] block">Order Details</span>
+                <span className="font-mono text-base font-bold text-[#003835]">
                   #{selectedOrder.orderNumber}
                 </span>
               </div>
@@ -1439,30 +1444,30 @@ export const AdminPage: React.FC = () => {
             </div>
 
             <div className="space-y-3 text-xs">
-              <div className="p-3 rounded-2xl bg-[#FDF7F8] border border-[#EED9DF] space-y-1">
-                <span className="font-bold text-[#1E0A12] block">Shipping Destination</span>
-                <p className="text-[#55424B]">
+              <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-1">
+                <span className="font-bold text-[#111827] block">Shipping Destination</span>
+                <p className="text-[#374151]">
                   <strong>{selectedOrder.shippingAddress.fullName}</strong> — {selectedOrder.shippingAddress.streetAddress}, {selectedOrder.shippingAddress.city}, {selectedOrder.shippingAddress.state} {selectedOrder.shippingAddress.postalCode}
                 </p>
-                <p className="text-[#7A646E]">Phone: {selectedOrder.shippingAddress.phone}</p>
-                <p className="text-[#7A646E]">Email: {selectedOrder.customerEmail}</p>
+                <p className="text-[#6B7280]">Phone: {selectedOrder.shippingAddress.phone}</p>
+                <p className="text-[#6B7280]">Email: {selectedOrder.customerEmail}</p>
               </div>
 
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                 {selectedOrder.items.map((it: any, i: number) => (
                   <div key={i} className="flex items-center justify-between border-b border-gray-100 pb-2">
                     <div>
-                      <span className="font-semibold text-[#1E0A12] block">{it.product.name}</span>
-                      <span className="text-[11px] text-[#7A646E]">Qty: {it.quantity} × ${it.product.price}</span>
+                      <span className="font-semibold text-[#111827] block">{it.product.name}</span>
+                      <span className="text-[11px] text-[#6B7280]">Qty: {it.quantity} × ${it.product.price}</span>
                     </div>
                     <span className="font-bold">${(it.quantity * it.product.price).toFixed(2)}</span>
                   </div>
                 ))}
               </div>
 
-              <div className="pt-2 border-t border-[#F2E1E6] flex justify-between font-bold text-sm text-[#1E0A12]">
+              <div className="pt-2 border-t border-[#F3F4F6] flex justify-between font-bold text-sm text-[#111827]">
                 <span>Total Amount:</span>
-                <span className="text-[#701A33]">${selectedOrder.total.toFixed(2)}</span>
+                <span className="text-[#003835]">${selectedOrder.total.toFixed(2)}</span>
               </div>
             </div>
           </div>
@@ -1476,9 +1481,9 @@ export const AdminPage: React.FC = () => {
             className="fixed inset-0 bg-black/50 backdrop-blur-xs"
             onClick={() => setIsAddCouponOpen(false)}
           />
-          <div className="relative w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl border border-[#EED9DF] z-10 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#F2E1E6]">
-              <h3 className="font-serif text-base font-bold text-[#1E0A12]">
+          <div className="relative w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl border border-[#E5E7EB] z-10 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#F3F4F6]">
+              <h3 className="font-serif text-base font-bold text-[#111827]">
                 Create Discount Code
               </h3>
               <button onClick={() => setIsAddCouponOpen(false)} className="text-gray-400 hover:text-black">
@@ -1488,7 +1493,7 @@ export const AdminPage: React.FC = () => {
 
             <form onSubmit={handleCreateCoupon} className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-[#55424B] mb-1">
+                <label className="block text-xs font-semibold text-[#374151] mb-1">
                   Coupon Code *
                 </label>
                 <input
@@ -1497,13 +1502,13 @@ export const AdminPage: React.FC = () => {
                   placeholder="e.g. SUMMER25"
                   value={newCoupon.code}
                   onChange={(e) => setNewCoupon({ ...newCoupon, code: e.target.value.toUpperCase() })}
-                  className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase"
+                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#55424B] mb-1">
+                  <label className="block text-xs font-semibold text-[#374151] mb-1">
                     Discount % *
                   </label>
                   <input
@@ -1513,11 +1518,11 @@ export const AdminPage: React.FC = () => {
                     max={100}
                     value={newCoupon.discountPercent}
                     onChange={(e) => setNewCoupon({ ...newCoupon, discountPercent: Number(e.target.value) })}
-                    className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-3 py-2 text-xs"
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#55424B] mb-1">
+                  <label className="block text-xs font-semibold text-[#374151] mb-1">
                     Min Order ($) *
                   </label>
                   <input
@@ -1525,13 +1530,13 @@ export const AdminPage: React.FC = () => {
                     required
                     value={newCoupon.minOrder}
                     onChange={(e) => setNewCoupon({ ...newCoupon, minOrder: Number(e.target.value) })}
-                    className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-3 py-2 text-xs"
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#55424B] mb-1">
+                <label className="block text-xs font-semibold text-[#374151] mb-1">
                   Description
                 </label>
                 <input
@@ -1539,7 +1544,7 @@ export const AdminPage: React.FC = () => {
                   placeholder="e.g. 25% off all glowing serums"
                   value={newCoupon.description}
                   onChange={(e) => setNewCoupon({ ...newCoupon, description: e.target.value })}
-                  className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-3 py-2 text-xs"
+                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
                 />
               </div>
 
@@ -1553,7 +1558,7 @@ export const AdminPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-full bg-[#701A33] text-white text-xs font-bold uppercase tracking-wider"
+                  className="px-5 py-2 rounded-full bg-[#003835] text-white text-xs font-bold uppercase tracking-wider"
                 >
                   Save Code
                 </button>

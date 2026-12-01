@@ -1,72 +1,63 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { LumiereHero } from '../components/hero/LumiereHero';
 import { BeautyCategories } from '../components/categories/BeautyCategories';
 import { TargetedSolutions } from '../components/solutions/TargetedSolutions';
+import { SkinConcerns } from '../components/concerns/SkinConcerns';
+import { SkincareRituals } from '../components/rituals/SkincareRituals';
 import { LumiereProducts } from '../components/products/LumiereProducts';
-import { LuxuryAnimatedBackground } from '../components/common/LuxuryAnimatedBackground';
+import { TopBrands } from '../components/brands/TopBrands';
 
 interface HomePageProps {
   onOpenDetailModal: (id: string) => void;
 }
 
-export const HomePage: React.FC<HomePageProps> = ({ onOpenDetailModal }) => {
+export const HomePage: React.FC<HomePageProps> = ({ onOpenDetailModal: _ }) => {
   const navigate = useNavigate();
 
   const handleSelectCategory = (categoryName: string) => {
     navigate(`/catalog?category=${encodeURIComponent(categoryName)}`);
   };
 
-  return (
-    <div className="relative min-h-screen space-y-8 sm:space-y-12">
-      {/* Dynamic Animated Ambient Background */}
-      <LuxuryAnimatedBackground />
+  const handleSelectConcern = (concernName: string) => {
+    if (concernName) {
+      navigate(`/catalog?concern=${encodeURIComponent(concernName)}`);
+    } else {
+      navigate('/catalog');
+    }
+  };
 
-      {/* 1. Hero: Find Your Solution + Interactive 3D Showcase */}
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <LumiereHero
-          onShopNow={() => navigate('/catalog')}
-          onOpenDetail={(id) => navigate(`/product/${id}`)}
-        />
-      </motion.div>
+  return (
+    <div className="min-h-screen bg-white">
+      {/* 1. Promotional Pastel Lavender Banner Hero */}
+      <LumiereHero
+        onShopNow={() => navigate('/catalog')}
+        onOpenDetail={(id) => navigate(`/product/${id}`)}
+      />
 
       {/* 2. Explore Beauty Categories */}
-      <motion.div
-        initial={{ opacity: 0, y: 30 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: '-50px' }}
-        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <BeautyCategories onSelectCategory={handleSelectCategory} />
-      </motion.div>
+      <BeautyCategories onSelectCategory={handleSelectCategory} />
 
-      {/* 3. Targeted Solutions (Auto-scrolling on Mobile) */}
-      <motion.div
-        initial={{ opacity: 0, y: 30 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: '-50px' }}
-        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <TargetedSolutions onShopCollection={() => navigate('/solutions')} />
-      </motion.div>
+      {/* 3. Targeted Solutions */}
+      <TargetedSolutions onShopCollection={() => navigate('/solutions')} />
 
-      {/* 4. Products Showcase Preview (Curated Featured Selection) */}
-      <motion.div
-        initial={{ opacity: 0, y: 30 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: '-50px' }}
-        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <LumiereProducts
-          limit={4}
-          onOpenDetail={(id) => navigate(`/product/${id}`)}
-        />
-      </motion.div>
+      {/* 4. Find the Right Care for Your Skin */}
+      <SkinConcerns
+        selectedConcern={null}
+        onSelectConcern={handleSelectConcern}
+      />
+
+      {/* 5. Skincare Rituals */}
+      <SkincareRituals onSelectStep={handleSelectCategory} />
+
+      {/* 6. Best Sellers (5-Col Desktop / 2-Col Mobile Grid) */}
+      <LumiereProducts
+        limit={15}
+        onOpenDetail={(id) => navigate(`/product/${id}`)}
+      />
+
+      {/* 7. Top Brands */}
+      <TopBrands />
     </div>
   );
 };

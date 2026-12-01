@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -125,40 +125,40 @@ export const CheckoutPage: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
       {/* Breadcrumbs */}
-      <nav className="text-xs text-[#7A646E] mb-6 flex items-center space-x-2">
-        <Link to="/" className="hover:text-[#701A33] transition-colors">
+      <nav className="text-xs text-[#6B7280] mb-6 flex items-center space-x-2">
+        <Link to="/" className="hover:text-[#003835] transition-colors">
           Home
         </Link>
         <span>/</span>
-        <Link to="/catalog" className="hover:text-[#701A33] transition-colors">
+        <Link to="/catalog" className="hover:text-[#003835] transition-colors">
           Catalog
         </Link>
         <span>/</span>
-        <span className="text-[#1E0A12] font-semibold">Secure Checkout</span>
+        <span className="text-[#111827] font-semibold">Secure Checkout</span>
       </nav>
 
       <div className="flex flex-col lg:flex-row gap-10 items-start">
         {/* Left Column: Form Details */}
         <div className="flex-1 w-full space-y-8">
           <div>
-            <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-[#701A33] mb-1">
+            <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-[#003835] mb-1">
               <ShieldCheck className="w-4 h-4" />
               <span>256-Bit Encrypted Checkout</span>
             </div>
-            <h1 className="font-serif text-3xl font-semibold text-[#1E0A12]">
+            <h1 className="font-serif text-3xl font-semibold text-[#111827]">
               Delivery & Payment
             </h1>
           </div>
 
           {/* Member Login Callout if not logged in */}
           {!user && (
-            <div className="p-4 rounded-2xl bg-[#FCEEF1] border border-[#E8BEC5] flex items-center justify-between">
-              <div className="text-xs text-[#701A33]">
+            <div className="p-4 rounded-2xl bg-[#E6F4F1] border border-[#CBD5E1] flex items-center justify-between">
+              <div className="text-xs text-[#003835]">
                 <span className="font-bold">Already a Grace Beauty Member?</span> Sign in for auto-filled addresses and order tracking.
               </div>
               <button
                 onClick={openLoginModal}
-                className="px-4 py-1.5 rounded-full bg-[#701A33] text-white text-xs font-semibold hover:bg-[#520B1E] transition-colors whitespace-nowrap ml-4"
+                className="px-4 py-1.5 rounded-full bg-[#003835] text-white text-xs font-semibold hover:bg-[#002C2A] transition-colors whitespace-nowrap ml-4"
               >
                 Sign In
               </button>
@@ -167,9 +167,9 @@ export const CheckoutPage: React.FC = () => {
 
           <form onSubmit={handleFormSubmit} className="space-y-8">
             {/* 1. Contact Info */}
-            <div className="bg-white rounded-3xl border border-[#EED9DF] p-6 shadow-xs space-y-4">
-              <h2 className="font-serif text-lg font-semibold text-[#1E0A12] flex items-center space-x-2">
-                <span className="w-6 h-6 rounded-full bg-[#701A33] text-white text-xs flex items-center justify-center font-bold">
+            <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-4">
+              <h2 className="font-serif text-lg font-semibold text-[#111827] flex items-center space-x-2">
+                <span className="w-6 h-6 rounded-full bg-[#003835] text-white text-xs flex items-center justify-center font-bold">
                   1
                 </span>
                 <span>Contact Information</span>
@@ -177,7 +177,7 @@ export const CheckoutPage: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-[#55424B] mb-1">
+                  <label className="block text-xs font-medium text-[#374151] mb-1">
                     Email Address *
                   </label>
                   <input
@@ -186,11 +186,11 @@ export const CheckoutPage: React.FC = () => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-4 py-2.5 text-xs text-[#1E0A12] focus:outline-none focus:border-[#701A33]"
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-xs text-[#111827] focus:outline-none focus:border-[#003835]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#55424B] mb-1">
+                  <label className="block text-xs font-medium text-[#374151] mb-1">
                     Phone Number (for Courier SMS updates) *
                   </label>
                   <input
@@ -199,16 +199,16 @@ export const CheckoutPage: React.FC = () => {
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     placeholder="+91 98765 43210"
-                    className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-4 py-2.5 text-xs text-[#1E0A12] focus:outline-none focus:border-[#701A33]"
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-xs text-[#111827] focus:outline-none focus:border-[#003835]"
                   />
                 </div>
               </div>
             </div>
 
             {/* 2. Shipping Address */}
-            <div className="bg-white rounded-3xl border border-[#EED9DF] p-6 shadow-xs space-y-4">
-              <h2 className="font-serif text-lg font-semibold text-[#1E0A12] flex items-center space-x-2">
-                <span className="w-6 h-6 rounded-full bg-[#701A33] text-white text-xs flex items-center justify-center font-bold">
+            <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-4">
+              <h2 className="font-serif text-lg font-semibold text-[#111827] flex items-center space-x-2">
+                <span className="w-6 h-6 rounded-full bg-[#003835] text-white text-xs flex items-center justify-center font-bold">
                   2
                 </span>
                 <span>Shipping Address</span>
@@ -216,7 +216,7 @@ export const CheckoutPage: React.FC = () => {
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-medium text-[#55424B] mb-1">
+                  <label className="block text-xs font-medium text-[#374151] mb-1">
                     Recipient Full Name *
                   </label>
                   <input
@@ -225,12 +225,12 @@ export const CheckoutPage: React.FC = () => {
                     value={formData.fullName}
                     onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                     placeholder="Full Name"
-                    className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-4 py-2.5 text-xs text-[#1E0A12] focus:outline-none focus:border-[#701A33]"
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-xs text-[#111827] focus:outline-none focus:border-[#003835]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#55424B] mb-1">
+                  <label className="block text-xs font-medium text-[#374151] mb-1">
                     Street Address / House / Building *
                   </label>
                   <input
@@ -239,13 +239,13 @@ export const CheckoutPage: React.FC = () => {
                     value={formData.streetAddress}
                     onChange={(e) => setFormData({ ...formData, streetAddress: e.target.value })}
                     placeholder="Flat No, Street, Landmark"
-                    className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-4 py-2.5 text-xs text-[#1E0A12] focus:outline-none focus:border-[#701A33]"
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-xs text-[#111827] focus:outline-none focus:border-[#003835]"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-[#55424B] mb-1">
+                    <label className="block text-xs font-medium text-[#374151] mb-1">
                       City *
                     </label>
                     <input
@@ -254,11 +254,11 @@ export const CheckoutPage: React.FC = () => {
                       value={formData.city}
                       onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                       placeholder="City"
-                      className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-3 py-2.5 text-xs text-[#1E0A12] focus:outline-none focus:border-[#701A33]"
+                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2.5 text-xs text-[#111827] focus:outline-none focus:border-[#003835]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#55424B] mb-1">
+                    <label className="block text-xs font-medium text-[#374151] mb-1">
                       State / Region *
                     </label>
                     <input
@@ -267,11 +267,11 @@ export const CheckoutPage: React.FC = () => {
                       value={formData.state}
                       onChange={(e) => setFormData({ ...formData, state: e.target.value })}
                       placeholder="State"
-                      className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-3 py-2.5 text-xs text-[#1E0A12] focus:outline-none focus:border-[#701A33]"
+                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2.5 text-xs text-[#111827] focus:outline-none focus:border-[#003835]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#55424B] mb-1">
+                    <label className="block text-xs font-medium text-[#374151] mb-1">
                       PIN / Zip Code *
                     </label>
                     <input
@@ -280,11 +280,11 @@ export const CheckoutPage: React.FC = () => {
                       value={formData.postalCode}
                       onChange={(e) => setFormData({ ...formData, postalCode: e.target.value })}
                       placeholder="682001"
-                      className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-3 py-2.5 text-xs text-[#1E0A12] focus:outline-none focus:border-[#701A33]"
+                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2.5 text-xs text-[#111827] focus:outline-none focus:border-[#003835]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#55424B] mb-1">
+                    <label className="block text-xs font-medium text-[#374151] mb-1">
                       Country *
                     </label>
                     <input
@@ -293,7 +293,7 @@ export const CheckoutPage: React.FC = () => {
                       value={formData.country}
                       onChange={(e) => setFormData({ ...formData, country: e.target.value })}
                       placeholder="Country"
-                      className="w-full bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-3 py-2.5 text-xs text-[#1E0A12] focus:outline-none focus:border-[#701A33]"
+                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2.5 text-xs text-[#111827] focus:outline-none focus:border-[#003835]"
                     />
                   </div>
                 </div>
@@ -301,9 +301,9 @@ export const CheckoutPage: React.FC = () => {
             </div>
 
             {/* 3. Payment Method */}
-            <div className="bg-white rounded-3xl border border-[#EED9DF] p-6 shadow-xs space-y-4">
-              <h2 className="font-serif text-lg font-semibold text-[#1E0A12] flex items-center space-x-2">
-                <span className="w-6 h-6 rounded-full bg-[#701A33] text-white text-xs flex items-center justify-center font-bold">
+            <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-4">
+              <h2 className="font-serif text-lg font-semibold text-[#111827] flex items-center space-x-2">
+                <span className="w-6 h-6 rounded-full bg-[#003835] text-white text-xs flex items-center justify-center font-bold">
                   3
                 </span>
                 <span>Select Payment Method</span>
@@ -315,16 +315,16 @@ export const CheckoutPage: React.FC = () => {
                   onClick={() => setPaymentMethod('card_test')}
                   className={`p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-start space-x-3 ${
                     paymentMethod === 'card_test'
-                      ? 'border-[#701A33] bg-[#FCEEF1]/50'
-                      : 'border-[#EED9DF] bg-white hover:border-[#D48D9E]'
+                      ? 'border-[#003835] bg-[#E6F4F1]/50'
+                      : 'border-[#E5E7EB] bg-white hover:border-[#003835]'
                   }`}
                 >
-                  <CreditCard className={`w-5 h-5 mt-0.5 ${paymentMethod === 'card_test' ? 'text-[#701A33]' : 'text-gray-400'}`} />
+                  <CreditCard className={`w-5 h-5 mt-0.5 ${paymentMethod === 'card_test' ? 'text-[#003835]' : 'text-gray-400'}`} />
                   <div className="flex-1">
-                    <span className="block text-xs font-bold text-[#1E0A12]">
+                    <span className="block text-xs font-bold text-[#111827]">
                       Credit / Debit Card (Simulated Test)
                     </span>
-                    <span className="block text-[11px] text-[#7A646E] mt-0.5">
+                    <span className="block text-[11px] text-[#6B7280] mt-0.5">
                       Instant simulated payment with 1-click test card.
                     </span>
                   </div>
@@ -335,16 +335,16 @@ export const CheckoutPage: React.FC = () => {
                   onClick={() => setPaymentMethod('cod')}
                   className={`p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-start space-x-3 ${
                     paymentMethod === 'cod'
-                      ? 'border-[#701A33] bg-[#FCEEF1]/50'
-                      : 'border-[#EED9DF] bg-white hover:border-[#D48D9E]'
+                      ? 'border-[#003835] bg-[#E6F4F1]/50'
+                      : 'border-[#E5E7EB] bg-white hover:border-[#003835]'
                   }`}
                 >
-                  <Banknote className={`w-5 h-5 mt-0.5 ${paymentMethod === 'cod' ? 'text-[#701A33]' : 'text-gray-400'}`} />
+                  <Banknote className={`w-5 h-5 mt-0.5 ${paymentMethod === 'cod' ? 'text-[#003835]' : 'text-gray-400'}`} />
                   <div className="flex-1">
-                    <span className="block text-xs font-bold text-[#1E0A12]">
+                    <span className="block text-xs font-bold text-[#111827]">
                       Cash on Delivery (COD)
                     </span>
-                    <span className="block text-[11px] text-[#7A646E] mt-0.5">
+                    <span className="block text-[11px] text-[#6B7280] mt-0.5">
                       Pay cash upon delivery at your doorstep.
                     </span>
                   </div>
@@ -353,16 +353,16 @@ export const CheckoutPage: React.FC = () => {
 
               {/* Card Inputs if test card selected */}
               {paymentMethod === 'card_test' && (
-                <div className="p-4 bg-[#FDF7F8] rounded-2xl border border-[#EED9DF] space-y-3 mt-4">
+                <div className="p-4 bg-[#F8FAFC] rounded-2xl border border-[#E5E7EB] space-y-3 mt-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#701A33] flex items-center space-x-1.5">
+                    <span className="text-xs font-bold text-[#003835] flex items-center space-x-1.5">
                       <Lock className="w-3.5 h-3.5" />
                       <span>Test Payment Sandbox Active</span>
                     </span>
                     <button
                       type="button"
                       onClick={fillTestCard}
-                      className="text-[11px] text-[#701A33] bg-white border border-[#E8BEC5] px-2.5 py-1 rounded-full font-semibold hover:bg-rose-50 cursor-pointer shadow-xs"
+                      className="text-[11px] text-[#003835] bg-white border border-[#CBD5E1] px-2.5 py-1 rounded-full font-semibold hover:bg-rose-50 cursor-pointer shadow-xs"
                     >
                       ⚡ Auto-Fill Test Card
                     </button>
@@ -370,38 +370,38 @@ export const CheckoutPage: React.FC = () => {
 
                   <div className="space-y-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-[#55424B] mb-1">
+                      <label className="block text-[11px] font-medium text-[#374151] mb-1">
                         Card Number
                       </label>
                       <input
                         type="text"
                         value={cardInfo.number}
                         onChange={(e) => setCardInfo({ ...cardInfo, number: e.target.value })}
-                        className="w-full bg-white border border-[#EED9DF] rounded-xl px-3 py-2 text-xs font-mono text-[#1E0A12]"
+                        className="w-full bg-white border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs font-mono text-[#111827]"
                       />
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-medium text-[#55424B] mb-1">
+                        <label className="block text-[11px] font-medium text-[#374151] mb-1">
                           Expiry
                         </label>
                         <input
                           type="text"
                           value={cardInfo.expiry}
                           onChange={(e) => setCardInfo({ ...cardInfo, expiry: e.target.value })}
-                          className="w-full bg-white border border-[#EED9DF] rounded-xl px-3 py-2 text-xs font-mono text-[#1E0A12]"
+                          className="w-full bg-white border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs font-mono text-[#111827]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium text-[#55424B] mb-1">
+                        <label className="block text-[11px] font-medium text-[#374151] mb-1">
                           CVV
                         </label>
                         <input
                           type="text"
                           value={cardInfo.cvv}
                           onChange={(e) => setCardInfo({ ...cardInfo, cvv: e.target.value })}
-                          className="w-full bg-white border border-[#EED9DF] rounded-xl px-3 py-2 text-xs font-mono text-[#1E0A12]"
+                          className="w-full bg-white border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs font-mono text-[#111827]"
                         />
                       </div>
                     </div>
@@ -415,7 +415,7 @@ export const CheckoutPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={isPlacingOrder}
-                className="w-full py-4 rounded-full bg-[#701A33] hover:bg-[#520B1E] text-white text-sm font-bold uppercase tracking-wider transition-colors shadow-lg flex items-center justify-center space-x-2 disabled:opacity-60 cursor-pointer"
+                className="w-full py-4 rounded-full bg-[#003835] hover:bg-[#002C2A] text-white text-sm font-bold uppercase tracking-wider transition-colors shadow-lg flex items-center justify-center space-x-2 disabled:opacity-60 cursor-pointer"
               >
                 <span>{isPlacingOrder ? 'Processing Order...' : `Place Order • $${grandTotal.toFixed(2)}`}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -426,8 +426,8 @@ export const CheckoutPage: React.FC = () => {
 
         {/* Right Column: Order Summary & Coupon */}
         <div className="w-full lg:w-96 shrink-0 sticky top-24 space-y-6">
-          <div className="bg-white rounded-3xl border border-[#EED9DF] p-6 shadow-xs space-y-5">
-            <h2 className="font-serif text-lg font-semibold text-[#1E0A12] pb-3 border-b border-[#F2E1E6]">
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-5">
+            <h2 className="font-serif text-lg font-semibold text-[#111827] pb-3 border-b border-[#F3F4F6]">
               Order Summary ({items.length} items)
             </h2>
 
@@ -435,7 +435,7 @@ export const CheckoutPage: React.FC = () => {
             <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
               {items.map((item) => (
                 <div key={item.product.id} className="flex items-center space-x-3 text-xs">
-                  <div className="w-14 h-14 rounded-xl bg-[#FDF7F8] border border-[#EED9DF] p-1 flex items-center justify-center shrink-0">
+                  <div className="w-14 h-14 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-1 flex items-center justify-center shrink-0">
                     <img
                       src={item.product.image}
                       alt={item.product.name}
@@ -443,14 +443,14 @@ export const CheckoutPage: React.FC = () => {
                     />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h4 className="font-medium text-[#1E0A12] truncate">
+                    <h4 className="font-medium text-[#111827] truncate">
                       {item.product.name}
                     </h4>
-                    <span className="text-[11px] text-[#7A646E]">
+                    <span className="text-[11px] text-[#6B7280]">
                       Qty: {item.quantity} × ${item.product.price}
                     </span>
                   </div>
-                  <span className="font-bold text-[#1E0A12]">
+                  <span className="font-bold text-[#111827]">
                     ${(item.product.price * item.quantity).toFixed(2)}
                   </span>
                 </div>
@@ -458,18 +458,18 @@ export const CheckoutPage: React.FC = () => {
             </div>
 
             {/* Coupon Code Input */}
-            <div className="pt-3 border-t border-[#F2E1E6]">
+            <div className="pt-3 border-t border-[#F3F4F6]">
               <form onSubmit={handleApplyCoupon} className="flex space-x-2">
                 <input
                   type="text"
                   value={couponCode}
                   onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
                   placeholder="Promo Code (e.g. GRACE10)"
-                  className="flex-1 bg-[#FDF7F8] border border-[#EED9DF] rounded-xl px-3 py-2 text-xs uppercase tracking-wider font-semibold text-[#1E0A12] focus:outline-none focus:border-[#701A33]"
+                  className="flex-1 bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs uppercase tracking-wider font-semibold text-[#111827] focus:outline-none focus:border-[#003835]"
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#701A33] hover:bg-[#520B1E] text-white text-xs font-semibold tracking-wide transition-colors"
+                  className="px-4 py-2 rounded-xl bg-[#003835] hover:bg-[#002C2A] text-white text-xs font-semibold tracking-wide transition-colors"
                 >
                   Apply
                 </button>
@@ -487,10 +487,10 @@ export const CheckoutPage: React.FC = () => {
             </div>
 
             {/* Price Calculations */}
-            <div className="pt-4 border-t border-[#F2E1E6] space-y-2 text-xs">
-              <div className="flex justify-between text-[#7A646E]">
+            <div className="pt-4 border-t border-[#F3F4F6] space-y-2 text-xs">
+              <div className="flex justify-between text-[#6B7280]">
                 <span>Subtotal</span>
-                <span className="font-semibold text-[#1E0A12]">${subtotal.toFixed(2)}</span>
+                <span className="font-semibold text-[#111827]">${subtotal.toFixed(2)}</span>
               </div>
 
               {discountAmount > 0 && (
@@ -500,9 +500,9 @@ export const CheckoutPage: React.FC = () => {
                 </div>
               )}
 
-              <div className="flex justify-between text-[#7A646E]">
+              <div className="flex justify-between text-[#6B7280]">
                 <span>Insured Express Shipping</span>
-                <span className="font-semibold text-[#1E0A12]">
+                <span className="font-semibold text-[#111827]">
                   {shippingFee === 0 ? (
                     <span className="text-emerald-700 font-bold uppercase text-[10px]">Free</span>
                   ) : (
@@ -511,9 +511,9 @@ export const CheckoutPage: React.FC = () => {
                 </span>
               </div>
 
-              <div className="pt-3 border-t border-[#F2E1E6] flex justify-between text-base font-serif font-bold text-[#1E0A12]">
+              <div className="pt-3 border-t border-[#F3F4F6] flex justify-between text-base font-serif font-bold text-[#111827]">
                 <span>Total Amount</span>
-                <span className="text-[#701A33]">${grandTotal.toFixed(2)}</span>
+                <span className="text-[#003835]">${grandTotal.toFixed(2)}</span>
               </div>
             </div>
 
@@ -521,7 +521,7 @@ export const CheckoutPage: React.FC = () => {
             <button
               onClick={handleFormSubmit}
               disabled={isPlacingOrder}
-              className="hidden lg:flex w-full py-3.5 rounded-full bg-[#701A33] hover:bg-[#520B1E] text-white text-xs font-bold uppercase tracking-wider transition-colors shadow-md items-center justify-center space-x-2 disabled:opacity-60 cursor-pointer"
+              className="hidden lg:flex w-full py-3.5 rounded-full bg-[#003835] hover:bg-[#002C2A] text-white text-xs font-bold uppercase tracking-wider transition-colors shadow-md items-center justify-center space-x-2 disabled:opacity-60 cursor-pointer"
             >
               <span>{isPlacingOrder ? 'Processing...' : 'Complete Order'}</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -529,12 +529,12 @@ export const CheckoutPage: React.FC = () => {
           </div>
 
           {/* Guarantees Box */}
-          <div className="bg-[#FAF0F3] rounded-2xl p-4 border border-[#E8BEC5] text-xs text-[#701A33] space-y-2">
+          <div className="bg-[#F1F5F9] rounded-2xl p-4 border border-[#CBD5E1] text-xs text-[#003835] space-y-2">
             <div className="flex items-center space-x-2 font-semibold">
-              <Sparkles className="w-4 h-4 text-[#701A33]" />
+              <Sparkles className="w-4 h-4 text-[#003835]" />
               <span>Grace Beauty Guarantee</span>
             </div>
-            <p className="text-[11px] text-[#55424B] leading-relaxed">
+            <p className="text-[11px] text-[#374151] leading-relaxed">
               100% Original Authentic K-Beauty imported directly from authorized laboratories in Seoul. Free express shipping on orders over $60.
             </p>
           </div>
