@@ -4,6 +4,8 @@
   "private": true,
   "description": "Grace Beauty Store - Full Stack Monorepo (FastAPI REST Backend + React Vite Tailwind Frontend)",
   "scripts": {
+    "dev": "cd frontend && npm run dev",
+    "build": "cd frontend && npm run build",
     "dev:frontend": "cd frontend && npm run dev",
     "build:frontend": "cd frontend && npm run build",
     "dev:backend": "cd backend && python run.py"
