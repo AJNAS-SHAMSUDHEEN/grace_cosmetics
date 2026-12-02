@@ -48,6 +48,16 @@ export const api = {
       return res.json();
     },
 
+    async updateProfile(updates: { display_name?: string; phone?: string }) {
+      const res = await fetch(`${API_BASE_URL}/auth/profile`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(updates),
+      });
+      if (!res.ok) throw new Error('Failed to update profile');
+      return res.json();
+    },
+
     logout() {
       localStorage.removeItem('grace_auth_token');
     },
@@ -69,6 +79,15 @@ export const api = {
       });
       if (!res.ok) throw new Error('Failed to delete address');
       return true;
+    },
+
+    async setDefaultAddress(addressId: string) {
+      const res = await fetch(`${API_BASE_URL}/auth/addresses/${addressId}/default`, {
+        method: 'PATCH',
+        headers: getAuthHeaders(),
+      });
+      if (!res.ok) throw new Error('Failed to set default address');
+      return res.json();
     },
   },
 
@@ -104,6 +123,32 @@ export const api = {
         body: formData,
       });
       if (!res.ok) throw new Error((await res.json()).detail || 'Failed to upload image');
+      return res.json();
+    },
+
+    async getReviews(productId: string) {
+      const res = await fetch(`${API_BASE_URL}/products/${productId}/reviews`);
+      if (!res.ok) throw new Error('Failed to fetch reviews');
+      return res.json();
+    },
+
+    async addReview(productId: string, data: { rating: number; comment: string; user_name?: string }) {
+      const res = await fetch(`${API_BASE_URL}/products/${productId}/reviews`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ product_id: productId, ...data }),
+      });
+      if (!res.ok) throw new Error((await res.json()).detail || 'Failed to submit review');
+      return res.json();
+    },
+
+    async bulkImport(items: any[]) {
+      const res = await fetch(`${API_BASE_URL}/products/bulk-import`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(items),
+      });
+      if (!res.ok) throw new Error((await res.json()).detail || 'Failed to bulk import');
       return res.json();
     },
 

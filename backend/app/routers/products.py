@@ -30,6 +30,7 @@ async def upload_product_image(
     product_id: Optional[str] = Query(None, description="Optional product slug/ID to name the stored file cleanly"),
     current_admin: Optional[User] = Depends(get_optional_user),
 ):
+    """Upload product image with validation and save to static products folder"""
     """Upload product image with validation and save to frontend/public/products/"""
     ext = file.filename.split(".")[-1].lower() if "." in file.filename else "jpg"
     if ext not in ["jpg", "jpeg", "png", "webp"]:
@@ -38,6 +39,7 @@ async def upload_product_image(
             detail="Unsupported image format. Allowed formats: PNG, JPG, JPEG, WEBP"
         )
     
+    unique_filename = f"prod-{uuid.uuid4().hex[:10]}.{ext}"
     safe_prefix = f"{product_id[:40]}-{uuid.uuid4().hex[:6]}" if product_id else f"prod-{uuid.uuid4().hex[:10]}"
     unique_filename = f"{safe_prefix}.{ext}"
     dest_path = PUBLIC_PRODUCTS_DIR / unique_filename
@@ -193,6 +195,54 @@ def create_product(
     db.commit()
     db.refresh(new_prod)
     return _format_product(new_prod)
+
+@router.post("/bulk-import")
+def bulk_import_products(
+    items: List[ProductCreate],
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db)
+):
+    """Bulk import products from Excel/CSV payload, skipping duplicates by name."""
+    existing_names = {
+        row[0].strip().lower()
+        for row in db.query(Product.name).all()
+        if row[0]
+    }
+    imported_count = 0
+    for idx, p in enumerate(items):
+        if p.name.strip().lower() in existing_names:
+            continue
+        existing_names.add(p.name.strip().lower())
+        slug_base = "".join(c if c.isalnum() or c == "-" else "-" for c in p.name.lower()).strip("-")[:45]
+        prod_id = p.id or f"excel-{slug_base}-{uuid.uuid4().hex[:5]}"
+        prod = Product(
+            id=prod_id,
+            name=p.name,
+            sub_title=p.sub_title,
+            category=p.category,
+            price=p.price,
+            original_price=p.original_price,
+            rating=p.rating,
+            review_count=p.review_count,
+            volume=p.volume,
+            tag=p.tag,
+            image=p.image,
+            gallery=json.dumps(p.gallery or [p.image]),
+            description=p.description,
+            short_description=p.short_description,
+            key_benefits=json.dumps(p.key_benefits or []),
+            ingredients_list=json.dumps(p.ingredients_list or []),
+            active_compounds=json.dumps(p.active_compounds or []),
+            usage_directions=p.usage_directions,
+            skin_type=json.dumps(p.skin_type or ["All Skin Types"]),
+            texture=p.texture,
+            in_stock=p.in_stock,
+            stock_count=p.stock_count,
+        )
+        db.add(prod)
+        imported_count += 1
+    db.commit()
+    return {"imported": imported_count, "message": f"Imported {imported_count} products"}
 
 @router.put("/{product_id}", response_model=ProductResponse)
 def update_product(

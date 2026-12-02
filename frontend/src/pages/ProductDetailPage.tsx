@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { PRODUCTS } from '../data/products';
-import { Product } from '../types';
+import { api } from '../services/api';
 import {
   Star,
   Heart,
@@ -20,9 +19,18 @@ import {
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useShop } from '../context/ShopContext';
+import { useAuth } from '../context/AuthContext';
 
 interface ProductDetailPageProps {
   onOpenCheckoutModal?: () => void;
+}
+
+interface ReviewItem {
+  id: number | string;
+  user_name: string;
+  rating: number;
+  comment: string;
+  created_at?: string;
 }
 
 export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenCheckoutModal }) => {
@@ -30,13 +38,63 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
   const navigate = useNavigate();
   const { addToCart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
-  const { products } = useShop();
+  const { products, refreshProducts } = useShop();
+  const { user } = useAuth();
 
   const [quantity, setQuantity] = useState(1);
-  const [activeTab, setActiveTab] = useState<'benefits' | 'ingredients' | 'usage' | 'clinical'>('benefits');
+  const [activeTab, setActiveTab] = useState<'benefits' | 'ingredients' | 'usage' | 'clinical' | 'reviews'>('benefits');
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
 
+  const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewAuthor, setReviewAuthor] = useState('');
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+
+  useEffect(() => {
+    setSelectedImageIndex(0);
+    if (!id) return;
+    api.products
+      .getReviews(id)
+      .then((list) => {
+        if (Array.isArray(list)) setReviews(list);
+      })
+      .catch(() => {
+        setReviews([]);
+      });
+  }, [id]);
+
   const product = products.find((p) => p.id === id);
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!product || !reviewComment.trim()) return;
+    setIsSubmittingReview(true);
+    try {
+      const created = await api.products.addReview(product.id, {
+        rating: reviewRating,
+        comment: reviewComment.trim(),
+        user_name: reviewAuthor.trim() || user?.displayName || 'Verified Shopper',
+      });
+      setReviews((prev) => [created, ...prev]);
+      await refreshProducts();
+    } catch {
+      // Offline optimistic fallback
+      setReviews((prev) => [
+        {
+          id: Date.now(),
+          user_name: reviewAuthor.trim() || user?.displayName || 'Verified Shopper',
+          rating: reviewRating,
+          comment: reviewComment.trim(),
+          created_at: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+    } finally {
+      setReviewComment('');
+      setIsSubmittingReview(false);
+    }
+  };
 
   if (!product) {
     return (
@@ -328,6 +386,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
           >
             Clinical Science
           </button>
+          <button
+            onClick={() => setActiveTab('reviews')}
+            className={`pb-2 text-xs font-semibold uppercase tracking-wider transition-all border-b-2 whitespace-nowrap ${
+              activeTab === 'reviews'
+                ? 'border-lumiere-purple text-lumiere-purple'
+                : 'border-transparent text-[#8A859E] hover:text-[#1A1A1A]'
+            }`}
+          >
+            Reviews ({reviews.length || product.reviewCount})
+          </button>
         </div>
 
         {/* Tab Content */}
@@ -415,6 +483,87 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
               <li><strong className="text-[#1A1A1A]">91%</strong> observed visible reduction in redness, texture irregularities, and dull tone.</li>
               <li><strong className="text-[#1A1A1A]">0%</strong> reported irritation or sensitization during the clinical cycle.</li>
             </ul>
+          </div>
+        )}
+
+        {activeTab === 'reviews' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            {/* Write a Review Form */}
+            <form onSubmit={handleSubmitReview} className="lg:col-span-5 bg-[#FAF9F7] p-5 rounded-2xl border border-[#E5E7EB] space-y-3 h-fit">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#111827]">
+                Write a Customer Review
+              </h4>
+              <div className="flex items-center space-x-1">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setReviewRating(star)}
+                    className="p-0.5 cursor-pointer"
+                  >
+                    <Star
+                      className={`w-4 h-4 ${
+                        star <= reviewRating ? 'fill-amber-400 text-amber-400' : 'text-gray-300'
+                      }`}
+                    />
+                  </button>
+                ))}
+                <span className="text-xs text-gray-500 ml-2">{reviewRating} / 5</span>
+              </div>
+
+              {!user && (
+                <input
+                  type="text"
+                  value={reviewAuthor}
+                  onChange={(e) => setReviewAuthor(e.target.value)}
+                  placeholder="Your Name (optional)"
+                  className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs"
+                />
+              )}
+
+              <textarea
+                required
+                rows={3}
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                placeholder="Share how this formulation felt on your skin..."
+                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs"
+              />
+
+              <button
+                type="submit"
+                disabled={isSubmittingReview}
+                className="px-5 py-2 rounded-full bg-[#0B1324] hover:bg-[#003835] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
+              >
+                {isSubmittingReview ? 'Submitting...' : 'Post Review'}
+              </button>
+            </form>
+
+            {/* Reviews List */}
+            <div className="lg:col-span-7 space-y-3">
+              {reviews.length === 0 ? (
+                <p className="text-xs text-gray-500 py-4">
+                  No written reviews yet for this product. Be the first to review!
+                </p>
+              ) : (
+                reviews.map((rev) => (
+                  <div key={rev.id} className="p-4 rounded-2xl border border-gray-100 bg-white space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#111827]">{rev.user_name}</span>
+                      <div className="flex items-center text-amber-400">
+                        {[...Array(5)].map((_, i) => (
+                          <Star
+                            key={i}
+                            className={`w-3 h-3 ${i < Math.round(rev.rating) ? 'fill-current' : 'text-gray-200'}`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    <p className="text-xs text-gray-600 leading-relaxed">{rev.comment}</p>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         )}
       </div>

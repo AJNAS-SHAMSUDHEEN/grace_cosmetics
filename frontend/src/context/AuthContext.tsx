@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { UserProfile, Address, UserRole } from '../types';
+import { api } from '../services/api';
 import { auth, isFirebaseConfigured } from '../lib/firebase';
 import {
   signInWithEmailAndPassword,
@@ -22,12 +23,12 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   register: (email: string, password: string, displayName: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
-  loginAsDemoAdmin: () => void;
-  loginAsDemoCustomer: () => void;
-  updateUserProfile: (data: Partial<UserProfile>) => void;
-  addAddress: (address: Omit<Address, 'id'>) => void;
-  removeAddress: (id: string) => void;
-  setDefaultAddress: (id: string) => void;
+  loginAsDemoAdmin: () => Promise<void>;
+  loginAsDemoCustomer: () => Promise<void>;
+  updateUserProfile: (data: Partial<UserProfile>) => Promise<void>;
+  addAddress: (address: Omit<Address, 'id'>) => Promise<void>;
+  removeAddress: (id: string) => Promise<void>;
+  setDefaultAddress: (id: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -35,7 +36,6 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const LOCAL_STORAGE_USER_KEY = 'grace_user_session';
 const LOCAL_STORAGE_USERS_DB_KEY = 'grace_registered_users';
 
-// Pre-configured Demo Accounts
 const DEMO_ADMIN: UserProfile = {
   uid: 'admin-001',
   email: 'admin@gracecosmetics.com',
@@ -82,6 +82,29 @@ const DEMO_CUSTOMER: UserProfile = {
   ],
 };
 
+const mapApiAddress = (a: any): Address => ({
+  id: String(a.id),
+  fullName: a.full_name || a.fullName || '',
+  phone: a.phone || '',
+  streetAddress: a.street_address || a.streetAddress || '',
+  apartment: a.apartment || undefined,
+  city: a.city || '',
+  state: a.state || '',
+  postalCode: a.postal_code || a.postalCode || '',
+  country: a.country || 'India',
+  isDefault: Boolean(a.is_default ?? a.isDefault),
+});
+
+const mapApiUser = (u: any): UserProfile => ({
+  uid: String(u.uid || u.id),
+  email: u.email,
+  displayName: u.display_name || u.displayName || u.email?.split('@')[0] || 'Member',
+  role: (u.role === 'admin' ? 'admin' : 'customer') as UserRole,
+  phone: u.phone || undefined,
+  addresses: Array.isArray(u.addresses) ? u.addresses.map(mapApiAddress) : [],
+  createdAt: u.created_at || u.createdAt || new Date().toISOString(),
+});
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserProfile | null>(() => {
     try {
@@ -96,7 +119,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
 
-  // Sync to localStorage
   useEffect(() => {
     if (user) {
       localStorage.setItem(LOCAL_STORAGE_USER_KEY, JSON.stringify(user));
@@ -105,12 +127,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [user]);
 
-  // Handle Firebase auth listener if configured
+  // Restore session from FastAPI JWT token or Firebase on mount
   useEffect(() => {
+    const token = localStorage.getItem('grace_auth_token');
+    if (token) {
+      api.auth
+        .getMe()
+        .then((remoteUser) => {
+          setUser(mapApiUser(remoteUser));
+        })
+        .catch(() => {
+          // Keep cached demo user if backend is offline
+        })
+        .finally(() => setIsLoading(false));
+      return;
+    }
+
     if (isFirebaseConfigured && auth) {
       const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
         if (firebaseUser) {
-          // Check role: admin email check
           const isAdminUser = firebaseUser.email?.toLowerCase().includes('admin');
           const profile: UserProfile = {
             uid: firebaseUser.uid,
@@ -125,9 +160,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsLoading(false);
       });
       return () => unsubscribe();
-    } else {
-      setIsLoading(false);
     }
+
+    setIsLoading(false);
   }, []);
 
   const openLoginModal = () => {
@@ -140,7 +175,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsAuthModalOpen(true);
   };
 
-  // Helper to get local user database
   const getLocalUsers = (): UserProfile[] => {
     try {
       const data = localStorage.getItem(LOCAL_STORAGE_USERS_DB_KEY);
@@ -158,11 +192,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // Login handler
   const login = async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
     setIsLoading(true);
 
-    // 1. Try Firebase if active
+    // 1. Try FastAPI backend JWT login
+    try {
+      const res = await api.auth.login(email.trim(), password);
+      if (res?.user) {
+        setUser(mapApiUser(res.user));
+        setIsAuthModalOpen(false);
+        setIsLoading(false);
+        return { success: true };
+      }
+    } catch (err: any) {
+      const msg = String(err?.message || '');
+      if (msg.toLowerCase().includes('incorrect email or password')) {
+        setIsLoading(false);
+        return { success: false, error: msg };
+      }
+      // Network error / offline -> fall through to Firebase / local demo
+    }
+
+    // 2. Try Firebase if active
     if (isFirebaseConfigured && auth) {
       try {
         const cred = await signInWithEmailAndPassword(auth, email, password);
@@ -185,7 +236,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
 
-    // 2. Local fallback
+    // 3. Offline local fallback
     const users = getLocalUsers();
     const cleanEmail = email.trim().toLowerCase();
     const existing = users.find((u) => u.email.toLowerCase() === cleanEmail);
@@ -197,7 +248,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: true };
     }
 
-    // Auto create if not found in demo mode
     const newProfile: UserProfile = {
       uid: 'user-' + Date.now(),
       email: email.trim(),
@@ -213,7 +263,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { success: true };
   };
 
-  // Register handler
   const register = async (
     email: string,
     password: string,
@@ -221,6 +270,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   ): Promise<{ success: boolean; error?: string }> => {
     setIsLoading(true);
 
+    // 1. Try FastAPI backend registration
+    try {
+      const res = await api.auth.register({
+        email: email.trim(),
+        password,
+        display_name: displayName.trim() || email.split('@')[0],
+      });
+      if (res?.user) {
+        setUser(mapApiUser(res.user));
+        setIsAuthModalOpen(false);
+        setIsLoading(false);
+        return { success: true };
+      }
+    } catch (err: any) {
+      const msg = String(err?.message || '');
+      if (msg.toLowerCase().includes('already exists')) {
+        setIsLoading(false);
+        return { success: false, error: msg };
+      }
+    }
+
+    // 2. Firebase fallback
     if (isFirebaseConfigured && auth) {
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
@@ -228,7 +299,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const newProfile: UserProfile = {
           uid: cred.user.uid,
           email: cred.user.email || '',
-          displayName: displayName,
+          displayName,
           role: email.toLowerCase().includes('admin') ? 'admin' : 'customer',
           addresses: [],
           createdAt: new Date().toISOString(),
@@ -243,7 +314,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
 
-    // Local fallback
+    // 3. Offline local fallback
     const users = getLocalUsers();
     const cleanEmail = email.trim().toLowerCase();
     if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
@@ -266,8 +337,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { success: true };
   };
 
-  // Logout handler
   const logout = async (): Promise<void> => {
+    api.auth.logout();
     if (isFirebaseConfigured && auth) {
       try {
         await signOut(auth);
@@ -278,23 +349,54 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
   };
 
-  // Quick 1-click Demo Logins
-  const loginAsDemoAdmin = () => {
+  const loginAsDemoAdmin = async () => {
+    try {
+      const res = await api.auth.login('admin@gracecosmetics.com', 'admin123');
+      if (res?.user) {
+        setUser(mapApiUser(res.user));
+        setIsAuthModalOpen(false);
+        return;
+      }
+    } catch {
+      // Offline fallback
+    }
     setUser(DEMO_ADMIN);
     setIsAuthModalOpen(false);
   };
 
-  const loginAsDemoCustomer = () => {
+  const loginAsDemoCustomer = async () => {
+    try {
+      const res = await api.auth.login('aisha.sharma@example.com', 'customer123');
+      if (res?.user) {
+        setUser(mapApiUser(res.user));
+        setIsAuthModalOpen(false);
+        return;
+      }
+    } catch {
+      // Offline fallback
+    }
     setUser(DEMO_CUSTOMER);
     setIsAuthModalOpen(false);
   };
 
-  const updateUserProfile = (data: Partial<UserProfile>) => {
+  const updateUserProfile = async (data: Partial<UserProfile>) => {
     if (!user) return;
     const updated = { ...user, ...data };
     setUser(updated);
 
-    // Update in local database
+    const token = localStorage.getItem('grace_auth_token');
+    if (token && (data.displayName !== undefined || data.phone !== undefined)) {
+      try {
+        const res = await api.auth.updateProfile({
+          display_name: data.displayName,
+          phone: data.phone,
+        });
+        setUser(mapApiUser(res));
+      } catch {
+        // Keep optimistic local update
+      }
+    }
+
     const users = getLocalUsers();
     const idx = users.findIndex((u) => u.uid === user.uid);
     if (idx !== -1) {
@@ -303,8 +405,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const addAddress = (addressData: Omit<Address, 'id'>) => {
+  const addAddress = async (addressData: Omit<Address, 'id'>) => {
     if (!user) return;
+
+    const token = localStorage.getItem('grace_auth_token');
+    if (token) {
+      try {
+        const created = await api.auth.addAddress({
+          full_name: addressData.fullName,
+          phone: addressData.phone,
+          street_address: addressData.streetAddress,
+          apartment: addressData.apartment,
+          city: addressData.city,
+          state: addressData.state,
+          postal_code: addressData.postalCode,
+          country: addressData.country,
+          is_default: user.addresses.length === 0 ? true : Boolean(addressData.isDefault),
+        });
+        const mapped = mapApiAddress(created);
+        let updatedAddresses = [...user.addresses];
+        if (mapped.isDefault) {
+          updatedAddresses = updatedAddresses.map((a) => ({ ...a, isDefault: false }));
+        }
+        updatedAddresses.push(mapped);
+        setUser({ ...user, addresses: updatedAddresses });
+        return;
+      } catch {
+        // Offline fallback
+      }
+    }
+
     const newAddress: Address = {
       ...addressData,
       id: 'addr-' + Date.now(),
@@ -317,25 +447,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     updatedAddresses.push(newAddress);
 
-    updateUserProfile({ addresses: updatedAddresses });
+    await updateUserProfile({ addresses: updatedAddresses });
   };
 
-  const removeAddress = (id: string) => {
+  const removeAddress = async (id: string) => {
     if (!user) return;
+    const token = localStorage.getItem('grace_auth_token');
+    if (token) {
+      try {
+        await api.auth.deleteAddress(id);
+      } catch {
+        // Offline fallback
+      }
+    }
     const filtered = user.addresses.filter((a) => a.id !== id);
     if (filtered.length > 0 && !filtered.some((a) => a.isDefault)) {
       filtered[0].isDefault = true;
     }
-    updateUserProfile({ addresses: filtered });
+    setUser({ ...user, addresses: filtered });
   };
 
-  const setDefaultAddress = (id: string) => {
+  const setDefaultAddress = async (id: string) => {
     if (!user) return;
+    const token = localStorage.getItem('grace_auth_token');
+    if (token) {
+      try {
+        await api.auth.setDefaultAddress(id);
+      } catch {
+        // Offline fallback
+      }
+    }
     const updated = user.addresses.map((a) => ({
       ...a,
       isDefault: a.id === id,
     }));
-    updateUserProfile({ addresses: updated });
+    setUser({ ...user, addresses: updated });
   };
 
   const isAdmin = user?.role === 'admin';

@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { Product, Order, OrderStatus, Coupon, CartItem, Address, PaymentMethod, PaymentStatus } from '../types';
 import { PRODUCTS as INITIAL_PRODUCTS } from '../data/products';
 import { api } from '../services/api';
+import { useAuth } from './AuthContext';
 import { db, isFirebaseConfigured } from '../lib/firebase';
 import { collection, addDoc, getDocs, doc, updateDoc, query, orderBy, Firestore } from 'firebase/firestore';
 
@@ -9,12 +10,13 @@ interface ShopContextType {
   products: Product[];
   orders: Order[];
   coupons: Coupon[];
+  refreshProducts: () => Promise<void>;
   // Product actions (Admin)
   addProduct: (product: Omit<Product, 'id'>) => Promise<Product>;
   updateProduct: (id: string, updates: Partial<Product>) => Promise<void>;
   bulkImportProducts: (items: Omit<Product, 'id'>[]) => Promise<number>;
   deleteProduct: (id: string) => Promise<void>;
-  toggleStock: (id: string) => void;
+  toggleStock: (id: string) => Promise<void>;
   // Order actions
   placeOrder: (data: {
     userId?: string;
@@ -37,8 +39,8 @@ interface ShopContextType {
   getOrderById: (orderId: string) => Order | undefined;
   // Coupon actions
   applyCoupon: (code: string, subtotal: number) => { valid: boolean; discountAmount: number; message: string };
-  addCoupon: (coupon: Coupon) => void;
-  deleteCoupon: (code: string) => void;
+  addCoupon: (coupon: Coupon) => Promise<void>;
+  deleteCoupon: (code: string) => Promise<void>;
   // Analytics
   analytics: {
     totalRevenue: number;
@@ -78,7 +80,6 @@ const INITIAL_COUPONS: Coupon[] = [
   },
 ];
 
-// Pre-seeded Demo Orders
 const INITIAL_DEMO_ORDERS: Order[] = [
   {
     id: 'ord-1001',
@@ -100,14 +101,8 @@ const INITIAL_DEMO_ORDERS: Order[] = [
       isDefault: true,
     },
     items: [
-      {
-        product: INITIAL_PRODUCTS[0], // Abib Glutathiosome Pad
-        quantity: 1,
-      },
-      {
-        product: INITIAL_PRODUCTS[1], // Abib Glutathiosome Serum
-        quantity: 1,
-      },
+      { product: INITIAL_PRODUCTS[1] || INITIAL_PRODUCTS[0], quantity: 1 },
+      { product: INITIAL_PRODUCTS[2] || INITIAL_PRODUCTS[0], quantity: 1 },
     ],
     subtotal: 58,
     shippingFee: 0,
@@ -121,50 +116,94 @@ const INITIAL_DEMO_ORDERS: Order[] = [
     updatedAt: '2026-11-23T15:30:00.000Z',
     estimatedDelivery: 'Nov 23, 2026',
   },
-  {
-    id: 'ord-1002',
-    orderNumber: 'GBS-98315',
-    userId: 'cust-101',
-    customerName: 'Aisha Sharma',
-    customerEmail: 'aisha.sharma@example.com',
-    customerPhone: '+91 91234 56789',
-    shippingAddress: {
-      id: 'addr-cust-1',
-      fullName: 'Aisha Sharma',
-      phone: '+91 91234 56789',
-      streetAddress: '702 Lotus Boulevard, Marine Drive',
-      apartment: 'Tower B, 7th Floor',
-      city: 'Kochi',
-      state: 'Kerala',
-      postalCode: '682011',
-      country: 'India',
-      isDefault: true,
-    },
-    items: [
-      {
-        product: INITIAL_PRODUCTS[4], // Anua Azelaic Acid 10+
-        quantity: 1,
-      },
-      {
-        product: INITIAL_PRODUCTS[8], // Beauty of Joseon Relief Sun
-        quantity: 2,
-      },
-    ],
-    subtotal: 56,
-    shippingFee: 0,
-    discount: 0,
-    total: 56.0,
-    paymentMethod: 'cod',
-    paymentStatus: 'pending',
-    orderStatus: 'shipped',
-    createdAt: '2026-11-24T08:30:00.000Z',
-    updatedAt: '2026-11-24T16:00:00.000Z',
-    estimatedDelivery: 'Nov 27, 2026',
-  },
 ];
 
+// Snake_case (FastAPI) -> CamelCase (React) Mappers
+const mapApiProduct = (p: any): Product => ({
+  id: String(p.id),
+  name: p.name,
+  subTitle: p.sub_title ?? p.subTitle ?? '',
+  category: p.category || 'Skincare',
+  price: Number(p.price ?? 0),
+  originalPrice: p.original_price !== undefined && p.original_price !== null ? Number(p.original_price) : p.originalPrice,
+  rating: Number(p.rating ?? 5.0),
+  reviewCount: Number(p.review_count ?? p.reviewCount ?? 0),
+  volume: p.volume || 'Standard Size',
+  tag: p.tag || undefined,
+  image: p.image || '/products/placeholder-abib.svg',
+  gallery: Array.isArray(p.gallery) && p.gallery.length > 0 ? p.gallery : [p.image || '/products/placeholder-abib.svg'],
+  description: p.description || '',
+  shortDescription: p.short_description ?? p.shortDescription ?? '',
+  keyBenefits: Array.isArray(p.key_benefits) ? p.key_benefits : p.keyBenefits || [],
+  ingredientsList: Array.isArray(p.ingredients_list) ? p.ingredients_list : p.ingredientsList || [],
+  activeCompounds: Array.isArray(p.active_compounds) ? p.active_compounds : p.activeCompounds || [],
+  usageDirections: p.usage_directions ?? p.usageDirections ?? '',
+  skinType: Array.isArray(p.skin_type) ? p.skin_type : p.skinType || ['All Skin Types'],
+  texture: p.texture || '',
+  inStock: p.in_stock ?? p.inStock ?? true,
+  stockCount: Number(p.stock_count ?? p.stockCount ?? 50),
+});
+
+const toApiProductPayload = (p: Partial<Product>) => {
+  const payload: Record<string, unknown> = {};
+  if (p.name !== undefined) payload.name = p.name;
+  if (p.subTitle !== undefined) payload.sub_title = p.subTitle;
+  if (p.category !== undefined) payload.category = p.category;
+  if (p.price !== undefined) payload.price = p.price;
+  if (p.originalPrice !== undefined) payload.original_price = p.originalPrice;
+  if (p.rating !== undefined) payload.rating = p.rating;
+  if (p.reviewCount !== undefined) payload.review_count = p.reviewCount;
+  if (p.volume !== undefined) payload.volume = p.volume;
+  if (p.tag !== undefined) payload.tag = p.tag;
+  if (p.image !== undefined) payload.image = p.image;
+  if (p.gallery !== undefined) payload.gallery = p.gallery;
+  if (p.description !== undefined) payload.description = p.description;
+  if (p.shortDescription !== undefined) payload.short_description = p.shortDescription;
+  if (p.keyBenefits !== undefined) payload.key_benefits = p.keyBenefits;
+  if (p.ingredientsList !== undefined) payload.ingredients_list = p.ingredientsList;
+  if (p.activeCompounds !== undefined) payload.active_compounds = p.activeCompounds;
+  if (p.usageDirections !== undefined) payload.usage_directions = p.usageDirections;
+  if (p.skinType !== undefined) payload.skin_type = p.skinType;
+  if (p.texture !== undefined) payload.texture = p.texture;
+  if (p.inStock !== undefined) payload.in_stock = p.inStock;
+  if (p.stockCount !== undefined) payload.stock_count = p.stockCount;
+  return payload;
+};
+
+const mapApiOrder = (o: any): Order => ({
+  id: String(o.id),
+  orderNumber: o.order_number || o.orderNumber,
+  userId: o.user_id ?? o.userId,
+  customerName: o.customer_name || o.customerName,
+  customerEmail: o.customer_email || o.customerEmail,
+  customerPhone: o.customer_phone || o.customerPhone,
+  shippingAddress: o.shipping_address || o.shippingAddress,
+  items: o.items || [],
+  subtotal: Number(o.subtotal ?? 0),
+  shippingFee: Number(o.shipping_fee ?? o.shippingFee ?? 0),
+  discount: Number(o.discount ?? 0),
+  total: Number(o.total ?? 0),
+  paymentMethod: (o.payment_method || o.paymentMethod || 'card_test') as PaymentMethod,
+  paymentStatus: (o.payment_status || o.paymentStatus || 'pending') as PaymentStatus,
+  orderStatus: (o.order_status || o.orderStatus || 'processing') as OrderStatus,
+  couponCode: o.coupon_code ?? o.couponCode,
+  notes: o.notes,
+  createdAt: o.created_at || o.createdAt || new Date().toISOString(),
+  updatedAt: o.updated_at || o.updatedAt || new Date().toISOString(),
+  estimatedDelivery: o.estimated_delivery || o.estimatedDelivery || '3-5 Business Days',
+});
+
+const mapApiCoupon = (c: any): Coupon => ({
+  code: c.code,
+  discountPercent: Number(c.discount_percent ?? c.discountPercent ?? 0),
+  minOrder: Number(c.min_order ?? c.minOrder ?? 0),
+  description: c.description || '',
+  isActive: Boolean(c.is_active ?? c.isActive ?? true),
+});
+
 export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Products state (seeded from default catalogue + custom products)
+  const { user, isAdmin } = useAuth();
+
   const [products, setProducts] = useState<Product[]>(() => {
     try {
       const saved = localStorage.getItem(LOCAL_PRODUCTS_KEY);
@@ -178,7 +217,6 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   });
 
-  // Orders state
   const [orders, setOrders] = useState<Order[]>(() => {
     try {
       const saved = localStorage.getItem(LOCAL_ORDERS_KEY);
@@ -192,7 +230,6 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   });
 
-  // Coupons state
   const [coupons, setCoupons] = useState<Coupon[]>(() => {
     try {
       const saved = localStorage.getItem(LOCAL_COUPONS_KEY);
@@ -206,7 +243,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   });
 
-  // Sync products to local storage
+  // Sync to localStorage cache
   useEffect(() => {
     try {
       localStorage.setItem(LOCAL_PRODUCTS_KEY, JSON.stringify(products));
@@ -215,7 +252,6 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [products]);
 
-  // Sync orders to local storage
   useEffect(() => {
     try {
       localStorage.setItem(LOCAL_ORDERS_KEY, JSON.stringify(orders));
@@ -224,7 +260,6 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [orders]);
 
-  // Sync coupons to local storage
   useEffect(() => {
     try {
       localStorage.setItem(LOCAL_COUPONS_KEY, JSON.stringify(coupons));
@@ -233,8 +268,49 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [coupons]);
 
-  // Firestore sync if configured
+  const refreshProducts = useCallback(async () => {
+    try {
+      const remoteProducts = await api.products.getAll();
+      if (Array.isArray(remoteProducts) && remoteProducts.length > 0) {
+        setProducts(remoteProducts.map(mapApiProduct));
+      }
+    } catch {
+      // Offline / backend not running -> keep local catalog
+    }
+  }, []);
+
+  // Load live catalog & coupons from FastAPI on mount
   useEffect(() => {
+    refreshProducts();
+    api.coupons
+      .getAll()
+      .then((remoteCoupons) => {
+        if (Array.isArray(remoteCoupons) && remoteCoupons.length > 0) {
+          setCoupons(remoteCoupons.map(mapApiCoupon));
+        }
+      })
+      .catch(() => {
+        // Offline fallback
+      });
+  }, [refreshProducts]);
+
+  // Load live orders from FastAPI whenever authenticated user changes (or Firebase fallback)
+  useEffect(() => {
+    const token = localStorage.getItem('grace_auth_token');
+    if (token && user) {
+      const loader = isAdmin ? api.orders.getAll() : api.orders.getMyOrders();
+      loader
+        .then((remoteOrders) => {
+          if (Array.isArray(remoteOrders)) {
+            setOrders(remoteOrders.map(mapApiOrder));
+          }
+        })
+        .catch(() => {
+          // Offline fallback
+        });
+      return;
+    }
+
     if (isFirebaseConfigured && db) {
       const firestore = db;
       const fetchFirebaseOrders = async () => {
@@ -254,10 +330,19 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
       fetchFirebaseOrders();
     }
-  }, []);
+  }, [user, isAdmin]);
 
   // Admin Product Actions
   const addProduct = async (productData: Omit<Product, 'id'>): Promise<Product> => {
+    try {
+      const created = await api.products.create(toApiProductPayload(productData));
+      const mapped = mapApiProduct(created);
+      setProducts((prev) => [mapped, ...prev]);
+      return mapped;
+    } catch {
+      // Offline fallback
+    }
+
     const id = 'prod-' + Date.now();
     const newProduct: Product = {
       ...productData,
@@ -290,27 +375,13 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       prev.map((p) => (p.id === id ? { ...p, ...updates } : p))
     );
 
-    // Sync to FastAPI backend if running
     try {
-      const apiPayload: Record<string, unknown> = {};
-      if (updates.name !== undefined) apiPayload.name = updates.name;
-      if (updates.subTitle !== undefined) apiPayload.sub_title = updates.subTitle;
-      if (updates.category !== undefined) apiPayload.category = updates.category;
-      if (updates.price !== undefined) apiPayload.price = updates.price;
-      if (updates.originalPrice !== undefined) apiPayload.original_price = updates.originalPrice;
-      if (updates.volume !== undefined) apiPayload.volume = updates.volume;
-      if (updates.tag !== undefined) apiPayload.tag = updates.tag;
-      if (updates.image !== undefined) apiPayload.image = updates.image;
-      if (updates.gallery !== undefined) apiPayload.gallery = updates.gallery;
-      if (updates.description !== undefined) apiPayload.description = updates.description;
-      if (updates.shortDescription !== undefined) apiPayload.short_description = updates.shortDescription;
-      if (updates.inStock !== undefined) apiPayload.in_stock = updates.inStock;
-      if (updates.stockCount !== undefined) apiPayload.stock_count = updates.stockCount;
-      if (Object.keys(apiPayload).length > 0) {
-        await api.products.update(id, apiPayload);
+      const payload = toApiProductPayload(updates);
+      if (Object.keys(payload).length > 0) {
+        await api.products.update(id, payload);
       }
     } catch {
-      // Offline / localStorage fallback silently succeeds
+      // Offline fallback
     }
 
     if (isFirebaseConfigured && db) {
@@ -324,6 +395,15 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const bulkImportProducts = async (items: Omit<Product, 'id'>[]): Promise<number> => {
+    try {
+      const payload = items.map((item) => toApiProductPayload(item));
+      const res = await api.products.bulkImport(payload);
+      await refreshProducts();
+      return res?.imported ?? items.length;
+    } catch {
+      // Offline fallback
+    }
+
     const newOnes: Product[] = items.map((item, idx) => ({
       ...item,
       id: `excel-${item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 48)}-${Date.now().toString().slice(-4)}-${idx}`,
@@ -347,14 +427,24 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const deleteProduct = async (id: string): Promise<void> => {
     setProducts((prev) => prev.filter((p) => p.id !== id));
+    try {
+      await api.products.delete(id);
+    } catch {
+      // Offline fallback
+    }
   };
 
-  const toggleStock = (id: string) => {
+  const toggleStock = async (id: string) => {
     setProducts((prev) =>
       prev.map((p) =>
         p.id === id ? { ...p, inStock: p.inStock === false ? true : false } : p
       )
     );
+    try {
+      await api.products.toggleStock(id);
+    } catch {
+      // Offline fallback
+    }
   };
 
   // Order Placement
@@ -374,12 +464,33 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     couponCode?: string;
     notes?: string;
   }): Promise<Order> => {
+    try {
+      const created = await api.orders.place({
+        customer_name: data.customerName,
+        customer_email: data.customerEmail,
+        customer_phone: data.customerPhone,
+        shipping_address: data.shippingAddress,
+        items: data.items,
+        subtotal: data.subtotal,
+        shipping_fee: data.shippingFee,
+        discount: data.discount,
+        total: data.total,
+        payment_method: data.paymentMethod,
+        payment_status: data.paymentStatus,
+        coupon_code: data.couponCode,
+        notes: data.notes,
+      });
+      const mapped = mapApiOrder(created);
+      setOrders((prev) => [mapped, ...prev]);
+      return mapped;
+    } catch {
+      // Offline fallback
+    }
+
     const randomSuffix = Math.floor(10000 + Math.random() * 90000);
     const orderNumber = `GBS-${randomSuffix}`;
     const id = `ord-${Date.now()}`;
     const now = new Date();
-    
-    // Delivery estimated 3-5 days ahead
     const deliveryDate = new Date(now.getTime() + 4 * 24 * 60 * 60 * 1000);
     const estimatedDelivery = deliveryDate.toLocaleDateString('en-US', {
       month: 'short',
@@ -429,6 +540,14 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       prev.map((o) => (o.id === orderId ? { ...o, orderStatus: status, updatedAt } : o))
     );
 
+    if (/^\d+$/.test(String(orderId))) {
+      try {
+        await api.orders.updateStatus(Number(orderId), status);
+      } catch {
+        // Offline fallback
+      }
+    }
+
     if (isFirebaseConfigured && db) {
       try {
         const orderRef = doc(db as Firestore, 'orders', orderId);
@@ -451,7 +570,6 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return orders.find((o) => o.id === orderId || o.orderNumber === orderId);
   };
 
-  // Coupons
   const applyCoupon = (
     code: string,
     subtotal: number
@@ -479,15 +597,30 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   };
 
-  const addCoupon = (coupon: Coupon) => {
+  const addCoupon = async (coupon: Coupon) => {
     setCoupons((prev) => [...prev, coupon]);
+    try {
+      await api.coupons.create({
+        code: coupon.code,
+        discount_percent: coupon.discountPercent,
+        min_order: coupon.minOrder,
+        description: coupon.description,
+        is_active: coupon.isActive,
+      });
+    } catch {
+      // Offline fallback
+    }
   };
 
-  const deleteCoupon = (code: string) => {
+  const deleteCoupon = async (code: string) => {
     setCoupons((prev) => prev.filter((c) => c.code.toUpperCase() !== code.toUpperCase()));
+    try {
+      await api.coupons.delete(code);
+    } catch {
+      // Offline fallback
+    }
   };
 
-  // KPI Analytics
   const analytics = {
     totalRevenue: Number(
       orders
@@ -506,6 +639,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         products,
         orders,
         coupons,
+        refreshProducts,
         addProduct,
         updateProduct,
         bulkImportProducts,

@@ -64,6 +64,7 @@ export const AdminPage: React.FC = () => {
   const [productSearch, setProductSearch] = useState('');
   const [orderSearch, setOrderSearch] = useState('');
 
+  // Add Product Modal
   // Photo Session state
   const [photoFilter, setPhotoFilter] = useState<'all' | 'missing' | 'ready'>('missing');
   const [photoBrandFilter, setPhotoBrandFilter] = useState<string>('All');
@@ -687,6 +688,29 @@ export const AdminPage: React.FC = () => {
       new Set([primary, ...galleryItems.map((g) => g.url)].filter(Boolean))
     );
 
+    await addProduct({
+      name: newProd.name,
+      subTitle: newProd.subTitle || 'Clinical formulation',
+      category: (newProd.category as any) || 'Skincare',
+      price: Number(newProd.price),
+      originalPrice: newProd.originalPrice ? Number(newProd.originalPrice) : undefined,
+      rating: 5.0,
+      reviewCount: 1,
+      volume: newProd.volume || '50ml',
+      tag: (newProd.tag as any) || 'New',
+      image: primary,
+      gallery: allGallery,
+      description: newProd.description || 'Authentic K-Beauty formulation.',
+      shortDescription: newProd.shortDescription || newProd.subTitle || '',
+      keyBenefits: ['Original imported formulation', 'Clinically verified'],
+      ingredientsList: ['Active Botanicals', 'Cellular Peptides'],
+      activeCompounds: [],
+      usageDirections: 'Apply onto cleansed skin.',
+      skinType: ['All Skin Types'],
+      texture: 'Silky Texture',
+      inStock: newProd.inStock !== false,
+      stockCount: newProd.stockCount || 50,
+    });
     if (editingProductId) {
       await updateProduct(editingProductId, {
         name: newProd.name,
@@ -999,6 +1023,13 @@ export const AdminPage: React.FC = () => {
               />
             </div>
 
+            <button
+              onClick={() => setIsAddProductOpen(true)}
+              className="px-5 py-2.5 rounded-full bg-[#003835] hover:bg-[#002C2A] text-white text-xs font-bold uppercase tracking-wider transition-colors shadow-xs flex items-center justify-center space-x-2 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add New Product</span>
+            </button>
             <div className="flex flex-wrap items-center gap-2">
               <input
                 ref={csvImportInputRef}
@@ -1059,6 +1090,11 @@ export const AdminPage: React.FC = () => {
                   <tr key={p.id} className="hover:bg-[#F8FAFC] transition-colors">
                     <td className="py-3">
                       <div className="flex items-center space-x-3">
+                        <img
+                          src={p.image}
+                          alt={p.name}
+                          className="w-10 h-10 object-contain rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-1"
+                        />
                         <div className="relative shrink-0">
                           <img
                             src={p.image}
@@ -1105,6 +1141,13 @@ export const AdminPage: React.FC = () => {
                       </button>
                     </td>
                     <td className="py-3 text-right">
+                      <button
+                        onClick={() => deleteProduct(p.id)}
+                        className="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50"
+                        title="Delete Product"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                       <div className="inline-flex items-center space-x-1">
                         <button
                           type="button"
@@ -1547,6 +1590,7 @@ export const AdminPage: React.FC = () => {
           <div className="relative w-full max-w-lg bg-white rounded-3xl p-6 shadow-2xl border border-[#E5E7EB] z-10 max-h-[90vh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-[#F3F4F6]">
               <h3 className="font-serif text-lg font-bold text-[#111827]">
+                Add Formulation to Catalog
                 {editingProductId ? 'Edit Product & Manage Photos' : 'Add Formulation to Catalog'}
               </h3>
               <button
