@@ -11,10 +11,12 @@ import {
   Package,
   LogOut,
   ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useAuth } from '../../context/AuthContext';
+import { MEGA_MENU_CATEGORIES, TopCategoryNav } from '../../data/megaMenuCategories';
 
 interface NavbarProps {
   onOpenSearch: () => void;
@@ -36,20 +38,34 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+
+  // Desktop hover Mega Menu state
+  const [hoveredCatId, setHoveredCatId] = useState<string | null>(null);
+  // Mobile click-to-expand category state (both strip under header & inside hamburger drawer)
+  const [mobileExpandedCatId, setMobileExpandedCatId] = useState<string | null>(null);
+
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const mobileBarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(e.target as Node)
-      ) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setUserDropdownOpen(false);
+      }
+      if (mobileBarRef.current && !mobileBarRef.current.contains(e.target as Node)) {
+        setMobileExpandedCatId(null);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  // Close menus on route navigation
+  useEffect(() => {
+    setHoveredCatId(null);
+    setMobileExpandedCatId(null);
+    setMobileMenuOpen(false);
+  }, [location.pathname, location.search]);
 
   const handleDesktopSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,31 +76,19 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   };
 
-  const subNavLinks = [
-    { label: 'All Products', path: '/catalog' },
-    { label: 'Skincare', path: '/catalog?category=Skincare' },
-    { label: 'Serums', path: '/catalog?category=Serums' },
-    { label: 'Moisturizers', path: '/catalog?category=Moisturizers' },
-    { label: 'Cleansers', path: '/catalog?category=Cleansers' },
-    { label: 'Sunscreen', path: '/catalog?category=Sunscreen' },
-    { label: 'Beauty Essentials', path: '/catalog?category=Beauty%20Essentials' },
-    { label: 'Face Masks', path: '/catalog?category=Face%20Masks' },
-    { label: 'Hair & Devices', path: '/catalog?category=Beauty%20Essentials' },
-    { label: 'Solutions', path: '/solutions' },
-    { label: 'Rituals', path: '/rituals' },
-    { label: 'Contact', path: '/contact' },
-  ];
+  const activeHoveredCategory: TopCategoryNav | undefined = MEGA_MENU_CATEGORIES.find(
+    (c) => c.id === hoveredCatId
+  );
 
-  const isLinkActive = (path: string) => {
-    const fullCurrent = location.pathname + location.search;
-    if (path === '/catalog' && location.pathname === '/catalog' && !location.search) {
-      return true;
-    }
-    return fullCurrent === path || (path !== '/catalog' && location.pathname === path && !path.includes('?'));
-  };
+  const activeMobileCategory: TopCategoryNav | undefined = MEGA_MENU_CATEGORIES.find(
+    (c) => c.id === mobileExpandedCatId
+  );
 
   return (
-    <header className="sticky top-0 z-50 w-full shadow-xs">
+    <header
+      className="sticky top-0 z-50 w-full shadow-xs"
+      onMouseLeave={() => setHoveredCatId(null)}
+    >
       {/* TOP BAR: Deep Emerald Teal (#003835) */}
       <div className="bg-[#003835] text-white">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-6">
@@ -92,15 +96,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="flex items-center space-x-2 md:hidden">
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              onClick={() => {
+                setMobileMenuOpen(!mobileMenuOpen);
+                setMobileExpandedCatId(null);
+              }}
               className="p-1.5 rounded-lg text-white/90 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
               aria-label="Toggle Menu"
             >
-              {mobileMenuOpen ? (
-                <X className="w-5 h-5" />
-              ) : (
-                <Menu className="w-5 h-5" />
-              )}
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
             <button
               type="button"
@@ -112,11 +115,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           </div>
 
-          {/* BRAND LOGO (Left on Desktop, Centered on Mobile) */}
-          <Link
-            to="/"
-            className="flex items-center space-x-2.5 group shrink-0"
-          >
+          {/* BRAND LOGO */}
+          <Link to="/" className="flex items-center space-x-2.5 group shrink-0">
             <img
               src="/logo/grace_logo.PNG"
               alt="Grace Beauty Store"
@@ -155,7 +155,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* RIGHT ACTIONS: Wishlist (desktop), Cart, Account */}
           <div className="flex items-center space-x-3 sm:space-x-5 shrink-0">
-            {/* Wishlist (Desktop) */}
             <button
               type="button"
               onClick={onOpenWishlist}
@@ -170,12 +169,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </span>
                 )}
               </div>
-              <span className="text-[10px] font-medium mt-0.5 hidden md:block">
-                Wishlist
-              </span>
+              <span className="text-[10px] font-medium mt-0.5 hidden md:block">Wishlist</span>
             </button>
 
-            {/* Cart */}
             <button
               type="button"
               onClick={onOpenCart}
@@ -190,12 +186,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </span>
                 )}
               </div>
-              <span className="text-[10px] font-medium mt-0.5 hidden md:block">
-                Cart
-              </span>
+              <span className="text-[10px] font-medium mt-0.5 hidden md:block">Cart</span>
             </button>
 
-            {/* Account / User Dropdown */}
             <div className="relative" ref={dropdownRef}>
               {user ? (
                 <button
@@ -205,7 +198,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   aria-label="Account"
                 >
                   <div className="flex items-center space-x-1">
-                    <div className="w-5 h-5 sm:w-5 sm:h-5 rounded-full bg-white text-[#003835] text-[10px] font-extrabold flex items-center justify-center">
+                    <div className="w-5 h-5 rounded-full bg-white text-[#003835] text-[10px] font-extrabold flex items-center justify-center">
                       {user.displayName.charAt(0).toUpperCase()}
                     </div>
                     <ChevronDown className="w-3 h-3 hidden md:inline" />
@@ -222,22 +215,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                   aria-label="Account"
                 >
                   <User className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
-                  <span className="text-[10px] font-medium mt-0.5 hidden md:block">
-                    Account
-                  </span>
+                  <span className="text-[10px] font-medium mt-0.5 hidden md:block">Account</span>
                 </button>
               )}
 
-              {/* Account Dropdown */}
               {user && userDropdownOpen && (
                 <div className="absolute right-0 mt-2.5 w-56 bg-white rounded-2xl border border-gray-200 p-2 shadow-xl z-50 text-xs text-gray-800">
                   <div className="px-3 py-2 border-b border-gray-100 mb-1">
-                    <span className="font-bold text-gray-900 block truncate">
-                      {user.displayName}
-                    </span>
-                    <span className="text-[11px] text-gray-500 block truncate">
-                      {user.email}
-                    </span>
+                    <span className="font-bold text-gray-900 block truncate">{user.displayName}</span>
+                    <span className="text-[11px] text-gray-500 block truncate">{user.email}</span>
                     {isAdmin && (
                       <span className="inline-block mt-1 text-[9px] font-bold uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full">
                         Store Administrator
@@ -286,34 +272,168 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      {/* DESKTOP SUB-NAVIGATION STRIP (White background) */}
-      <nav className="hidden md:block bg-white border-b border-gray-200">
+      {/* DESKTOP CATEGORY STRIP WITH HOVER MEGA MENU */}
+      <nav className="hidden md:block relative bg-white border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-center space-x-6 lg:space-x-8 h-10 overflow-x-auto scrollbar-none">
-            {subNavLinks.map((item) => {
-              const active = isLinkActive(item.path);
+          <div className="flex items-center justify-center space-x-5 lg:space-x-7 h-11 overflow-x-auto scrollbar-none">
+            {MEGA_MENU_CATEGORIES.map((cat) => {
+              const isHovered = hoveredCatId === cat.id;
               return (
-                <Link
-                  key={item.label}
-                  to={item.path}
-                  className={`text-xs whitespace-nowrap transition-colors py-2 border-b-2 ${
-                    active
-                      ? 'text-[#003835] font-bold border-[#003835]'
-                      : 'text-gray-700 hover:text-[#003835] font-medium border-transparent'
-                  }`}
+                <div
+                  key={cat.id}
+                  onMouseEnter={() => setHoveredCatId(cat.id)}
+                  className="h-full flex items-center"
                 >
-                  {item.label}
-                </Link>
+                  <Link
+                    to={cat.to}
+                    onClick={() => setHoveredCatId(null)}
+                    className={`text-[11px] font-semibold tracking-[0.08em] uppercase whitespace-nowrap py-2.5 border-b-2 transition-colors ${
+                      isHovered
+                        ? 'text-[#8B1E3F] border-[#8B1E3F]'
+                        : 'text-[#374151] hover:text-[#8B1E3F] border-transparent'
+                    }`}
+                  >
+                    {cat.label}
+                  </Link>
+                </div>
               );
             })}
           </div>
         </div>
+
+        {/* FULL-WIDTH HOVER MEGA MENU DROPDOWN PANEL */}
+        {activeHoveredCategory && (
+          <div
+            onMouseEnter={() => setHoveredCatId(activeHoveredCategory.id)}
+            onMouseLeave={() => setHoveredCatId(null)}
+            className="absolute left-0 right-0 top-full bg-white border-b border-gray-200 shadow-[0_18px_40px_rgba(0,0,0,0.08)] z-50"
+          >
+            <div className="max-w-7xl mx-auto px-6 lg:px-10 py-7">
+              <div
+                className={`grid gap-8 ${
+                  activeHoveredCategory.columns.length >= 5
+                    ? 'grid-cols-5'
+                    : activeHoveredCategory.columns.length === 4
+                    ? 'grid-cols-4'
+                    : activeHoveredCategory.columns.length === 3
+                    ? 'grid-cols-3'
+                    : 'grid-cols-2'
+                }`}
+              >
+                {activeHoveredCategory.columns.map((col) => (
+                  <div key={col.heading} className="space-y-3">
+                    <Link
+                      to={col.to}
+                      onClick={() => setHoveredCatId(null)}
+                      className="block text-[13px] font-bold text-[#8B1E3F] hover:text-[#003835] transition-colors"
+                    >
+                      {col.heading}
+                    </Link>
+                    <ul className="space-y-2">
+                      {col.items.map((sub) => (
+                        <li key={sub.label}>
+                          <Link
+                            to={sub.to}
+                            onClick={() => setHoveredCatId(null)}
+                            className="text-xs text-[#4B5563] hover:text-[#111827] hover:underline transition-colors block"
+                          >
+                            {sub.label}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
       </nav>
 
-      {/* MOBILE MENU DRAWER */}
+      {/* MOBILE CATEGORY BAR (TAP TO EXPAND SUBCATEGORIES BELOW) */}
+      <div ref={mobileBarRef} className="md:hidden relative bg-white border-b border-gray-200">
+        <div className="flex items-center space-x-2 px-3 py-2 overflow-x-auto scrollbar-none">
+          {MEGA_MENU_CATEGORIES.map((cat) => {
+            const isExpanded = mobileExpandedCatId === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() =>
+                  setMobileExpandedCatId(isExpanded ? null : cat.id)
+                }
+                className={`px-3 py-1.5 rounded-full text-[10px] font-bold tracking-wider uppercase whitespace-nowrap shrink-0 flex items-center space-x-1 transition-colors cursor-pointer ${
+                  isExpanded
+                    ? 'bg-[#8B1E3F] text-white'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
+              >
+                <span>{cat.label}</span>
+                <ChevronDown
+                  className={`w-3 h-3 transition-transform ${
+                    isExpanded ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        {/* MOBILE EXPANDED SUBCATEGORY PANEL */}
+        {activeMobileCategory && (
+          <div className="bg-white border-t border-gray-100 shadow-xl px-4 py-4 max-h-[68vh] overflow-y-auto space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+              <Link
+                to={activeMobileCategory.to}
+                onClick={() => setMobileExpandedCatId(null)}
+                className="text-xs font-extrabold uppercase tracking-wider text-[#8B1E3F] flex items-center space-x-1"
+              >
+                <span>View All {activeMobileCategory.label}</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => setMobileExpandedCatId(null)}
+                className="p-1 text-gray-400 hover:text-black"
+                aria-label="Close category menu"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              {activeMobileCategory.columns.map((col) => (
+                <div key={col.heading} className="space-y-1.5">
+                  <Link
+                    to={col.to}
+                    onClick={() => setMobileExpandedCatId(null)}
+                    className="block text-xs font-bold text-[#8B1E3F]"
+                  >
+                    {col.heading}
+                  </Link>
+                  <ul className="space-y-1">
+                    {col.items.map((sub) => (
+                      <li key={sub.label}>
+                        <Link
+                          to={sub.to}
+                          onClick={() => setMobileExpandedCatId(null)}
+                          className="text-[11px] text-gray-600 hover:text-[#003835] block py-0.5"
+                        >
+                          {sub.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* MOBILE HAMBURGER MENU DRAWER */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-white border-b border-gray-200 shadow-xl px-4 py-4 space-y-3">
-          {/* Mobile quick search */}
+        <div className="md:hidden bg-white border-b border-gray-200 shadow-xl px-4 py-4 space-y-3 max-h-[75vh] overflow-y-auto">
           <form
             onSubmit={(e) => {
               handleDesktopSearchSubmit(e);
@@ -331,20 +451,31 @@ export const Navbar: React.FC<NavbarProps> = ({
             />
           </form>
 
-          <div className="grid grid-cols-2 gap-1.5">
-            {subNavLinks.map((item) => (
-              <Link
-                key={item.label}
-                to={item.path}
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-lg text-xs font-medium text-gray-700 hover:bg-emerald-50 hover:text-[#003835]"
-              >
-                {item.label}
-              </Link>
-            ))}
+          <div className="grid grid-cols-3 gap-1.5 pb-2 border-b border-gray-100 text-center">
+            <Link
+              to="/catalog"
+              onClick={() => setMobileMenuOpen(false)}
+              className="py-1.5 rounded-lg bg-[#F8FAFC] text-[11px] font-bold text-[#003835]"
+            >
+              All Products
+            </Link>
+            <Link
+              to="/solutions"
+              onClick={() => setMobileMenuOpen(false)}
+              className="py-1.5 rounded-lg bg-[#F8FAFC] text-[11px] font-bold text-gray-700"
+            >
+              Solutions
+            </Link>
+            <Link
+              to="/rituals"
+              onClick={() => setMobileMenuOpen(false)}
+              className="py-1.5 rounded-lg bg-[#F8FAFC] text-[11px] font-bold text-gray-700"
+            >
+              Rituals
+            </Link>
           </div>
 
-          <div className="pt-2 border-t border-gray-100 flex items-center justify-between gap-2">
+          <div className="pt-1 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => {
