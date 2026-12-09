@@ -19,11 +19,13 @@ from app.schemas.user import (
     OTPVerify,
     ProfileUpdate,
     ResetPasswordRequest,
+    ChangePasswordRequest,
     Token,
     UserCreate,
     UserLogin,
     UserResponse,
 )
+from app.services.audit import log_admin_action
 from app.services.auth import (
     create_access_token,
     decode_token_jti,
@@ -340,6 +342,37 @@ def reset_password(
     record.used = True
     db.commit()
     return {"status": "password_updated", "message": "Password reset successfully. You can now sign in."}
+
+
+@router.post("/change-password")
+def change_password(
+    payload: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    _: None = Depends(rate_limit("auth_change_pw", 10, 300)),
+):
+    if not verify_password(payload.current_password, current_user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect.",
+        )
+    if payload.current_password == payload.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be different from current password.",
+        )
+    current_user.hashed_password = get_password_hash(payload.new_password)
+    if current_user.role == "admin":
+        log_admin_action(
+            db,
+            current_user,
+            action="admin_password_change",
+            target_type="user",
+            target_id=current_user.uid,
+            details="Admin password updated in dashboard",
+        )
+    db.commit()
+    return {"status": "password_changed", "message": "Password updated successfully."}
 
 
 @router.get("/me", response_model=UserResponse)

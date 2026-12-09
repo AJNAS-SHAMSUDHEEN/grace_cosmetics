@@ -59,7 +59,7 @@ interface ShopContextType {
 
 const ShopContext = createContext<ShopContextType | undefined>(undefined);
 
-const LOCAL_PRODUCTS_KEY = 'grace_catalog_products_v2';
+const LOCAL_PRODUCTS_KEY = 'grace_catalog_products_v3';
 const LOCAL_ORDERS_KEY = 'grace_store_orders';
 const LOCAL_COUPONS_KEY = 'grace_store_coupons';
 

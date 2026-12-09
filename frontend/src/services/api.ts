@@ -120,6 +120,20 @@ export const api = {
       return res.json();
     },
 
+    async changePassword(currentPassword: string, newPassword: string) {
+      const res = await fetch(`${API_BASE_URL}/auth/change-password`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          current_password: currentPassword,
+          new_password: newPassword,
+        }),
+      });
+      handleUnauthorizedIfAuthenticated(res);
+      if (!res.ok) throw new Error(await parseErrorDetail(res, 'Failed to change password'));
+      return res.json();
+    },
+
     async logout() {
       const token = localStorage.getItem('grace_auth_token');
       localStorage.removeItem('grace_auth_token');

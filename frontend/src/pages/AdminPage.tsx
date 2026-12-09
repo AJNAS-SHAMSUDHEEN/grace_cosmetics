@@ -81,6 +81,7 @@ import {
   FolderOpen,
   FileSpreadsheet,
   Camera,
+  KeyRound,
 } from 'lucide-react';
 
 interface StoredMediaFile {
@@ -174,6 +175,12 @@ export const AdminPage: React.FC = () => {
     total_processed: number;
     message: string;
   } | null>(null);
+
+  // Admin Change Password Modal
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [pwMessage, setPwMessage] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+  const [isUpdatingPw, setIsUpdatingPw] = useState(false);
 
   // Add / Edit Product Modal
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
@@ -959,9 +966,23 @@ export const AdminPage: React.FC = () => {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8 pb-6 border-b border-[#F3F4F6]">
         <div>
-          <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-[#003835] mb-1">
-            <Shield className="w-4 h-4" />
-            <span>Store Operations</span>
+          <div className="flex flex-wrap items-center gap-3 text-xs font-bold uppercase tracking-wider text-[#003835] mb-1">
+            <span className="flex items-center space-x-2">
+              <Shield className="w-4 h-4" />
+              <span>Store Operations</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+                setPwMessage(null);
+                setIsPasswordModalOpen(true);
+              }}
+              className="inline-flex items-center space-x-1 px-3 py-1 rounded-full bg-[#E6F4F1] hover:bg-[#003835] hover:text-white text-[#003835] border border-[#CBD5E1] text-[10px] font-bold tracking-wider transition-colors cursor-pointer"
+            >
+              <KeyRound className="w-3 h-3" />
+              <span>Change Admin Password</span>
+            </button>
           </div>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#111827]">
             Grace Beauty Admin Dashboard
@@ -3296,6 +3317,125 @@ export const AdminPage: React.FC = () => {
                 <span>{isImportingExcel ? 'Importing Catalog & Photos...' : 'Choose Excel (.xlsx / .csv) & Import'}</span>
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: ADMIN CHANGE PASSWORD */}
+      {isPasswordModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            onClick={() => !isUpdatingPw && setIsPasswordModalOpen(false)}
+          />
+          <div className="relative w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl border border-[#E5E7EB] z-10 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#F3F4F6]">
+              <h3 className="font-serif text-base font-bold text-[#111827] flex items-center space-x-2">
+                <KeyRound className="w-4 h-4 text-[#003835]" />
+                <span>Update Admin Password</span>
+              </h3>
+              <button
+                type="button"
+                disabled={isUpdatingPw}
+                onClick={() => setIsPasswordModalOpen(false)}
+                className="text-gray-400 hover:text-black cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {pwMessage && (
+              <div
+                className={`p-3 rounded-xl text-xs border ${
+                  pwMessage.type === 'success'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-rose-50 border-rose-200 text-rose-700'
+                }`}
+              >
+                {pwMessage.text}
+              </div>
+            )}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setPwMessage(null);
+                if (pwForm.newPassword.length < 8) {
+                  setPwMessage({ type: 'error', text: 'New password must be at least 8 characters with letters and numbers.' });
+                  return;
+                }
+                if (pwForm.newPassword !== pwForm.confirmPassword) {
+                  setPwMessage({ type: 'error', text: 'New password and confirmation do not match.' });
+                  return;
+                }
+                setIsUpdatingPw(true);
+                try {
+                  await api.auth.changePassword(pwForm.currentPassword, pwForm.newPassword);
+                  setPwMessage({ type: 'success', text: 'Admin password updated securely!' });
+                  setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+                } catch (err: any) {
+                  setPwMessage({ type: 'error', text: err?.message || 'Unable to update password.' });
+                } finally {
+                  setIsUpdatingPw(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <div>
+                <label className="block text-xs font-semibold text-[#374151] mb-1">
+                  Current Password *
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={pwForm.currentPassword}
+                  onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
+                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#374151] mb-1">
+                  New Password * (min 8 chars, letters + numbers)
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={pwForm.newPassword}
+                  onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
+                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#374151] mb-1">
+                  Confirm New Password *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={pwForm.confirmPassword}
+                  onChange={(e) => setPwForm({ ...pwForm, confirmPassword: e.target.value })}
+                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
+                />
+              </div>
+              <div className="flex justify-end space-x-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsPasswordModalOpen(false)}
+                  className="px-4 py-2 rounded-full border border-gray-200 text-xs font-semibold cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={isUpdatingPw}
+                  className="px-5 py-2 rounded-full bg-[#003835] text-white text-xs font-bold uppercase tracking-wider disabled:opacity-60 cursor-pointer"
+                >
+                  {isUpdatingPw ? 'Saving...' : 'Update Password'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

@@ -136,6 +136,16 @@ class ResetPasswordRequest(BaseModel):
         return validate_password_strength(v)
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=1)
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def check_password(cls, v: str) -> str:
+        return validate_password_strength(v)
+
+
 class UserResponse(UserBase):
     id: int
     uid: str
