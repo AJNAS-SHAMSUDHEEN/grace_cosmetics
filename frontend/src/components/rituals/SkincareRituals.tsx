@@ -15,8 +15,7 @@ export const SkincareRituals: React.FC<SkincareRitualsProps> = ({
       category: 'Cleansers',
       bgGradient: 'from-[#FFF1EA] to-[#FFE2D1]',
       textColor: 'text-[#9A3412]',
-      image:
-        'https://images.unsplash.com/photo-1571781926291-c477ebfd024b?auto=format&fit=crop&w=500&q=80',
+      image: '/products/excel-anua-peach-niacin-spread-cleansing-f-febde6.jpeg',
       Icon: Droplets,
     },
     {
@@ -25,8 +24,7 @@ export const SkincareRituals: React.FC<SkincareRitualsProps> = ({
       category: 'Sunscreen',
       bgGradient: 'from-[#FCE7F3] to-[#FBCFE8]',
       textColor: 'text-[#9D174D]',
-      image:
-        'https://images.unsplash.com/photo-1598440947619-2c35fc9aa908?auto=format&fit=crop&w=500&q=80',
+      image: '/products/excel-anua-invisible-matte-finish-sunscree-731a10.jpeg',
       Icon: Sun,
     },
     {
@@ -53,8 +51,7 @@ export const SkincareRituals: React.FC<SkincareRitualsProps> = ({
       category: 'Moisturizers',
       bgGradient: 'from-[#E0F2FE] to-[#BAE6FD]',
       textColor: 'text-[#075985]',
-      image:
-        'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=500&q=80',
+      image: '/products/excel-anua-barrier-reboot-water-gel-cream-bacf26.jpeg',
       Icon: Heart,
     },
     {
@@ -63,8 +60,7 @@ export const SkincareRituals: React.FC<SkincareRitualsProps> = ({
       category: 'Beauty Essentials',
       bgGradient: 'from-[#DCFCE7] to-[#BBF7D0]',
       textColor: 'text-[#166534]',
-      image:
-        'https://images.unsplash.com/photo-1512290900672-1f4175655557?auto=format&fit=crop&w=500&q=80',
+      image: '/products/excel-abib-pdrn-collagen-overnight-mask-fi-eed473.jpeg',
       Icon: Moon,
     },
   ];

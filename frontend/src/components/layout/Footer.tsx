@@ -36,22 +36,22 @@ export const Footer: React.FC = () => {
     <footer id="footer" className="mt-12 text-white">
       {/* 1. TRUST VALUE STRIP (#003B3A) */}
       <div className="bg-[#003B3A] border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
-            <div className="space-y-2">
-              <div className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-emerald-300">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-8">
+            <div className="space-y-2 text-center sm:text-left bg-white/5 sm:bg-transparent p-3.5 sm:p-0 rounded-2xl sm:rounded-none border border-white/10 sm:border-none">
+              <div className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-emerald-300 mx-auto sm:mx-0">
                 <ShieldCheck className="w-4 h-4" />
               </div>
               <h4 className="text-xs sm:text-sm font-bold text-white">
                 Authentic Quality
               </h4>
               <p className="text-[11px] text-white/70 leading-relaxed">
-                100% original sourced formulations directly from Seoul & verified clinical laboratories.
+                100% original sourced formulations directly from Seoul &amp; verified clinical laboratories.
               </p>
             </div>
 
-            <div className="space-y-2">
-              <div className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-emerald-300">
+            <div className="space-y-2 text-center sm:text-left bg-white/5 sm:bg-transparent p-3.5 sm:p-0 rounded-2xl sm:rounded-none border border-white/10 sm:border-none">
+              <div className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-emerald-300 mx-auto sm:mx-0">
                 <Tag className="w-4 h-4" />
               </div>
               <h4 className="text-xs sm:text-sm font-bold text-white">
@@ -62,8 +62,8 @@ export const Footer: React.FC = () => {
               </p>
             </div>
 
-            <div className="space-y-2">
-              <div className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-emerald-300">
+            <div className="space-y-2 text-center sm:text-left bg-white/5 sm:bg-transparent p-3.5 sm:p-0 rounded-2xl sm:rounded-none border border-white/10 sm:border-none">
+              <div className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-emerald-300 mx-auto sm:mx-0">
                 <Truck className="w-4 h-4" />
               </div>
               <h4 className="text-xs sm:text-sm font-bold text-white">
@@ -74,15 +74,15 @@ export const Footer: React.FC = () => {
               </p>
             </div>
 
-            <div className="space-y-2">
-              <div className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-emerald-300">
+            <div className="space-y-2 text-center sm:text-left bg-white/5 sm:bg-transparent p-3.5 sm:p-0 rounded-2xl sm:rounded-none border border-white/10 sm:border-none">
+              <div className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-emerald-300 mx-auto sm:mx-0">
                 <Headphones className="w-4 h-4" />
               </div>
               <h4 className="text-xs sm:text-sm font-bold text-white">
                 Customer Support
               </h4>
               <p className="text-[11px] text-white/70 leading-relaxed">
-                Dedicated skin concierge & routine guidance via Instagram, WhatsApp & live support.
+                Dedicated skin concierge &amp; routine guidance via Instagram, WhatsApp &amp; live support.
               </p>
             </div>
           </div>
@@ -90,11 +90,11 @@ export const Footer: React.FC = () => {
       </div>
 
       {/* 2. MAIN DARK EMERALD FOOTER (#014745) */}
-      <div className="bg-[#014745] py-12">
+      <div className="bg-[#014745] py-10 sm:py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
+          <div className="grid grid-cols-2 lg:grid-cols-12 gap-x-6 gap-y-8">
             {/* Brand Column */}
-            <div className="lg:col-span-4 space-y-4">
+            <div className="col-span-2 lg:col-span-4 space-y-4 flex flex-col items-center text-center md:items-start md:text-left pb-4 border-b border-white/10 md:border-none md:pb-0">
               <Link to="/" className="flex items-center space-x-2.5 group">
                 <img
                   src="/logo/grace_logo.PNG"
@@ -107,22 +107,22 @@ export const Footer: React.FC = () => {
               </Link>
 
               <p className="text-xs text-white/75 leading-relaxed max-w-xs">
-                Authentic K-Beauty, clinical skincare, serums & beauty essentials. 100% genuine guaranteed with fast doorstep delivery.
+                Authentic K-Beauty, clinical skincare, serums &amp; beauty essentials. 100% genuine guaranteed with fast doorstep delivery.
               </p>
 
               <div className="space-y-1.5 text-xs text-white/80">
-                <div className="flex items-center space-x-2">
+                <div className="flex items-center justify-center md:justify-start space-x-2">
                   <Phone className="w-3.5 h-3.5 text-emerald-300" />
                   <span>+91 98765 43210</span>
                 </div>
-                <div className="flex items-center space-x-2">
+                <div className="flex items-center justify-center md:justify-start space-x-2">
                   <Mail className="w-3.5 h-3.5 text-emerald-300" />
                   <span>concierge@gracecosmetics.com</span>
                 </div>
               </div>
 
               {/* Social Circles */}
-              <div className="flex items-center space-x-2.5 pt-1">
+              <div className="flex items-center justify-center md:justify-start space-x-2.5 pt-1">
                 <a
                   href="https://instagram.com/gracecosmetics._"
                   target="_blank"
@@ -142,7 +142,7 @@ export const Footer: React.FC = () => {
             </div>
 
             {/* SHOP Column */}
-            <div className="lg:col-span-2 space-y-3">
+            <div className="col-span-1 lg:col-span-2 space-y-3">
               <h4 className="text-xs font-bold uppercase tracking-wider text-white">
                 SHOP
               </h4>
@@ -181,7 +181,7 @@ export const Footer: React.FC = () => {
             </div>
 
             {/* SUPPORT Column */}
-            <div className="lg:col-span-3 space-y-3">
+            <div className="col-span-1 lg:col-span-3 space-y-3">
               <h4 className="text-xs font-bold uppercase tracking-wider text-white">
                 SUPPORT
               </h4>
@@ -225,7 +225,7 @@ export const Footer: React.FC = () => {
             </div>
 
             {/* NEWSLETTER Column */}
-            <div className="lg:col-span-3 space-y-3">
+            <div className="col-span-2 lg:col-span-3 space-y-3 bg-white/5 md:bg-transparent p-4 md:p-0 rounded-2xl border border-white/10 md:border-none">
               <h4 className="text-xs font-bold uppercase tracking-wider text-white">
                 FIND YOUR GLOW
               </h4>

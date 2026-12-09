@@ -3,11 +3,13 @@
 @tailwind utilities;
 
 @layer base {
+  html,
   body {
     background-color: #FFFFFF;
     color: #111827;
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     overflow-x: hidden;
+    max-width: 100%;
   }
 
   .font-serif {
@@ -54,6 +56,18 @@
 
 .animate-marquee-left:hover,
 .animate-marquee-right:hover {
+  animation-play-state: paused;
+}
+
+.animate-marquee-categories {
+  display: flex;
+  width: max-content;
+  animation: marquee-left 32s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee-categories:hover,
+.animate-marquee-categories.is-paused {
   animation-play-state: paused;
 }
 

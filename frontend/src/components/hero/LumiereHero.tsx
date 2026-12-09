@@ -17,18 +17,18 @@ const HERO_SLIDES = [
       '100% authentic Korean skincare & clinical formulations tailored for luminous, glass-skin clarity.',
     products: [
       {
-        id: 'abib-glutathiosome-dark-spot-pad',
+        id: 'abib-glutathiosome-dark-spot-pad-vita-touch',
         name: 'Abib Dark Spot Pad',
         image: '/products/abib-glutathiosome-dark-spot-pad.jpg',
       },
       {
-        id: 'abib-glutathiosome-dark-spot-serum',
+        id: 'abib-glutathiosome-dark-spot-serum-vita-drop',
         name: 'Abib Vita Drop Serum',
         image: '/products/abib-glutathiosome-dark-spot-serum.jpg',
       },
       {
-        id: 'abib-flawless-glow-routine',
-        name: 'Flawless Glow Set',
+        id: 'abib-heartleaf-teca-capsule-serum-calming-drop-50-ml',
+        name: 'Heartleaf TECA Serum',
         image: '/products/abib-flawless-glow-routine.jpg',
       },
     ],
@@ -42,17 +42,17 @@ const HERO_SLIDES = [
       'Dermatologist-approved Heartleaf, Snail Mucin & Peptide formulas engineered to calm redness and restore hydration.',
     products: [
       {
-        id: 'abib-heartleaf-teca-capsule-serum',
+        id: 'abib-heartleaf-teca-capsule-serum-calming-drop-50-ml',
         name: 'Heartleaf TECA Serum',
         image: '/products/abib-heartleaf-teca-capsule-serum.jpg',
       },
       {
-        id: 'abib-glutathiosome-pad-exosome',
-        name: 'Glutathiosome Exosome',
+        id: 'medicube-one-day-exosome-shot-2000',
+        name: 'One Day Exosome Shot',
         image: '/products/abib-glutathiosome-pad-exosome.jpg',
       },
       {
-        id: 'abib-glutathiosome-dark-spot-pad',
+        id: 'abib-glutathiosome-dark-spot-pad-vita-touch',
         name: 'Abib Vita Touch Pad',
         image: '/products/abib-glutathiosome-dark-spot-pad.jpg',
       },

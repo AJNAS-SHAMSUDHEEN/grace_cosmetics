@@ -17,43 +17,37 @@ export const SkinConcerns: React.FC<SkinConcernsProps> = ({
       id: 'acne',
       label: 'ACNE',
       filterKey: 'Acne',
-      image:
-        'https://images.unsplash.com/photo-1617897903246-719242758050?auto=format&fit=crop&w=500&q=80',
+      image: '/products/excel-anua-heartleaf-quercetinol-pore-deep-937249.jpeg',
     },
     {
       id: 'pigmentation',
       label: 'PIGMENTATION & DARK SPOTS',
       filterKey: 'Pigmentation',
-      image:
-        'https://images.unsplash.com/photo-1601049541289-9b1b7bbbfe19?auto=format&fit=crop&w=500&q=80',
+      image: '/products/abib-glutathiosome-dark-spot-pad.jpg',
     },
     {
       id: 'dullness',
       label: 'DULL SKIN',
       filterKey: 'Dull skin',
-      image:
-        'https://images.unsplash.com/photo-1512290900672-1f4175655557?auto=format&fit=crop&w=500&q=80',
+      image: '/products/abib-glutathiosome-dark-spot-serum.jpg',
     },
     {
       id: 'tan',
       label: 'SUN & TAN CARE',
       filterKey: 'Tan',
-      image:
-        'https://images.unsplash.com/photo-1567928815104-b7980ee5032e?auto=format&fit=crop&w=500&q=80',
+      image: '/products/excel-anua-heartleaf-silky-moisture-sunscr-4809e2.jpeg',
     },
     {
       id: 'dryness',
       label: 'DRYNESS & BARRIER',
       filterKey: 'Dryness',
-      image:
-        'https://images.unsplash.com/photo-1598440947619-2c35fc9aa908?auto=format&fit=crop&w=500&q=80',
+      image: '/products/excel-anua-pdrn-hyaluronic-acid-100-moistu-b76e9c.jpeg',
     },
     {
       id: 'wrinkles',
       label: 'FINE LINES',
       filterKey: 'Wrinkles',
-      image:
-        'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=500&q=80',
+      image: '/products/excel-anua-retinol-0-1-caffeine-revitalizi-ea17b3.jpeg',
     },
   ];
 
@@ -111,12 +105,12 @@ export const SkinConcerns: React.FC<SkinConcernsProps> = ({
               key={c.id}
               type="button"
               onClick={() => onSelectConcern(c.filterKey)}
-              className={`group shrink-0 w-44 sm:w-56 md:w-64 lg:w-72 rounded-2xl bg-[#FAFAFA] hover:bg-[#F3F4F6] border p-4 sm:p-5 flex flex-col items-center justify-center snap-start transition-all cursor-pointer ${
+              className={`group shrink-0 w-[152px] sm:w-56 md:w-64 lg:w-72 rounded-2xl bg-[#FAFAFA] hover:bg-[#F3F4F6] border p-3 sm:p-5 flex flex-col items-center justify-center snap-start transition-all cursor-pointer ${
                 isSelected ? 'border-[#003835] shadow-md' : 'border-gray-100'
               }`}
             >
               {/* Circular Photo with Overlay Label */}
-              <div className="relative w-36 h-36 sm:w-44 sm:h-44 rounded-full overflow-hidden shadow-sm border-2 border-white">
+              <div className="relative w-32 h-32 sm:w-44 sm:h-44 rounded-full overflow-hidden shadow-sm border-2 border-white bg-white">
                 <img
                   src={c.image}
                   alt={c.label}
