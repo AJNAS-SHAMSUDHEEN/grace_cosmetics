@@ -20,6 +20,7 @@ import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useShop } from '../context/ShopContext';
 import { useAuth } from '../context/AuthContext';
+import { useCurrency } from '../context/CurrencyContext';
 
 interface ProductDetailPageProps {
   onOpenCheckoutModal?: () => void;
@@ -40,9 +41,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
   const { isInWishlist, toggleWishlist } = useWishlist();
   const { products, refreshProducts } = useShop();
   const { user } = useAuth();
+  const { formatPrice } = useCurrency();
 
   const [quantity, setQuantity] = useState(1);
-  const [activeTab, setActiveTab] = useState<'benefits' | 'ingredients' | 'usage' | 'clinical' | 'reviews'>('benefits');
+  const [selectedVariantLabel, setSelectedVariantLabel] = useState<string>('');
+  const [activeTab, setActiveTab] = useState<'benefits' | 'ingredients' | 'usage' | 'details' | 'clinical' | 'reviews'>('benefits');
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
 
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
@@ -51,8 +54,17 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
   const [reviewAuthor, setReviewAuthor] = useState('');
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
 
+  const product = products.find((p) => p.id === id);
+
   useEffect(() => {
     setSelectedImageIndex(0);
+    setQuantity(1);
+    if (product?.variants && product.variants.length > 0) {
+      const firstAvail = product.variants.find((v) => v.stockCount > 0) || product.variants[0];
+      setSelectedVariantLabel(firstAvail.label);
+    } else {
+      setSelectedVariantLabel('');
+    }
     if (!id) return;
     api.products
       .getReviews(id)
@@ -63,8 +75,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
         setReviews([]);
       });
   }, [id]);
-
-  const product = products.find((p) => p.id === id);
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,6 +118,54 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
           Return to Catalog
         </Link>
       </div>
+    );
+  }
+
+  const activeVariant =
+    product.variants && product.variants.length > 0
+      ? product.variants.find((v) => v.label === selectedVariantLabel) || product.variants[0]
+      : undefined;
+  const effectivePrice = activeVariant ? activeVariant.price : product.price;
+  const effectiveOriginalPrice = activeVariant ? activeVariant.originalPrice : product.originalPrice;
+  const effectiveStock = activeVariant ? activeVariant.stockCount : (product.stockCount ?? 1);
+  const effectiveInStock = product.inStock !== false && effectiveStock > 0;
+  const effectiveVolume = activeVariant ? activeVariant.label : product.volume;
+
+  const derivedBrand = (
+    product.brand ||
+    (product.texture?.toLowerCase().startsWith('brand:')
+      ? product.texture.slice(6).trim()
+      : '') ||
+    (product.subTitle?.includes('•') ? product.subTitle.split('•')[0].trim() : '') ||
+    product.name.split(' ')[0] ||
+    'Grace Beauty'
+  ).trim();
+
+  const detailRows: { label: string; value: string }[] = [];
+  if (product.productDetails && product.productDetails.trim()) {
+    product.productDetails
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .forEach((line) => {
+        const idx = line.indexOf(':');
+        if (idx > 0) {
+          detailRows.push({
+            label: line.slice(0, idx).trim(),
+            value: line.slice(idx + 1).trim(),
+          });
+        } else {
+          detailRows.push({ label: 'Specification', value: line });
+        }
+      });
+  }
+  if (detailRows.length === 0) {
+    detailRows.push(
+      { label: 'Brand', value: derivedBrand },
+      { label: 'Product Name', value: product.name },
+      { label: 'Category', value: product.category },
+      { label: 'Volume / Size', value: effectiveVolume },
+      { label: 'Suitable For', value: (product.skinType || ['All Skin Types']).join(', ') }
     );
   }
 
@@ -218,11 +276,19 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
         {/* Right: Product Details & Purchase Form (col-span-6) */}
         <div className="lg:col-span-6 flex flex-col justify-between">
           <div>
-            {/* Category & Rating */}
-            <div className="flex items-center justify-between text-xs text-[#8A859E] mb-2">
-              <span className="uppercase tracking-widest font-semibold text-lumiere-purple">
-                {product.category}
-              </span>
+            {/* Brand, Category & Rating */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#8A859E] mb-2">
+              <div className="flex items-center space-x-2">
+                <Link
+                  to={`/catalog?search=${encodeURIComponent(derivedBrand)}`}
+                  className="px-2.5 py-0.5 rounded-full bg-[#E6F4F1] text-[#003835] font-bold uppercase tracking-wider text-[10px] border border-[#CBD5E1] hover:bg-[#003835] hover:text-white transition-colors"
+                >
+                  Brand: {derivedBrand}
+                </Link>
+                <span className="uppercase tracking-widest font-semibold text-lumiere-purple">
+                  {product.category}
+                </span>
+              </div>
               <div className="flex items-center space-x-1.5">
                 <div className="flex items-center text-amber-400">
                   <Star className="w-4 h-4 fill-amber-400 stroke-amber-400" />
@@ -240,26 +306,66 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
               {product.subTitle}
             </p>
 
-            {/* In-Stock & Dispatch Status */}
-            <div className="flex items-center space-x-2 text-xs text-emerald-700 font-semibold mb-4">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>In Stock • Complimentary Express Delivery Available</span>
-            </div>
+            {/* Stock & Dispatch Status */}
+            {effectiveInStock ? (
+              <div className="flex items-center space-x-2 text-xs text-emerald-700 font-semibold mb-4">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>
+                  In Stock ({effectiveStock}) • Express Delivery Available
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-center space-x-2 text-xs text-rose-700 font-semibold mb-4">
+                <span className="w-2 h-2 rounded-full bg-rose-500" />
+                <span>Currently Out of Stock</span>
+              </div>
+            )}
 
             {/* Price & Volume */}
             <div className="flex items-baseline space-x-3 pb-5 mb-5 border-b border-[#F2EDFA]">
               <span className="text-2xl sm:text-3xl font-bold text-[#1A1A1A]">
-                ${product.price.toFixed(2)}
+                {formatPrice(effectivePrice)}
               </span>
-              {product.originalPrice && (
+              {effectiveOriginalPrice && (
                 <span className="text-base text-gray-400 line-through">
-                  ${product.originalPrice.toFixed(2)}
+                  {formatPrice(effectiveOriginalPrice)}
                 </span>
               )}
               <span className="text-xs text-[#8A859E] font-medium ml-2">
-                Volume: {product.volume}
+                Volume / Option: {effectiveVolume}
               </span>
             </div>
+
+            {/* Variants / Sizes Selector if present */}
+            {product.variants && product.variants.length > 0 && (
+              <div className="mb-6">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#8A859E] block mb-2">
+                  Select Option / Size:
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {product.variants.map((v) => {
+                    const selected = activeVariant?.label === v.label;
+                    const oos = v.stockCount <= 0;
+                    return (
+                      <button
+                        key={v.label}
+                        type="button"
+                        onClick={() => setSelectedVariantLabel(v.label)}
+                        className={`px-3.5 py-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer ${
+                          selected
+                            ? 'bg-[#003835] text-white border-[#003835] shadow-xs'
+                            : oos
+                            ? 'bg-gray-100 text-gray-400 border-gray-200 line-through'
+                            : 'bg-white text-[#1A1A1A] border-[#E8DEF5] hover:border-[#003835]'
+                        }`}
+                      >
+                        {v.label} · {formatPrice(v.price)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Short Description */}
             <p className="text-sm text-[#555555] leading-relaxed mb-6">
@@ -305,22 +411,28 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
 
                 {/* Primary Add to Cart */}
                 <button
-                  onClick={() => addToCart(product, quantity)}
-                  className="flex-1 py-3 px-6 rounded-full bg-[#131124] hover:bg-lumiere-purple text-white text-xs font-semibold uppercase tracking-wider transition-all duration-300 flex items-center justify-center space-x-2 shadow-md hover:shadow-lg"
+                  disabled={!effectiveInStock}
+                  onClick={() => addToCart(product, quantity, effectiveVolume)}
+                  className="flex-1 py-3 px-6 rounded-full bg-[#131124] hover:bg-lumiere-purple text-white text-xs font-semibold uppercase tracking-wider transition-all duration-300 flex items-center justify-center space-x-2 shadow-md hover:shadow-lg disabled:bg-gray-300 disabled:text-gray-600 disabled:cursor-not-allowed"
                 >
                   <ShoppingBag className="w-4 h-4" />
-                  <span>Add to Bag • ${(product.price * quantity).toFixed(2)}</span>
+                  <span>
+                    {!effectiveInStock
+                      ? 'Out of Stock'
+                      : `Add to Bag • ${formatPrice(effectivePrice * quantity)}`}
+                  </span>
                 </button>
               </div>
 
               {/* Instant Buy / Checkout */}
               {onOpenCheckoutModal && (
                 <button
+                  disabled={!effectiveInStock}
                   onClick={() => {
-                    addToCart(product, quantity);
+                    addToCart(product, quantity, effectiveVolume);
                     onOpenCheckoutModal();
                   }}
-                  className="w-full py-2.5 rounded-full bg-[#E6F4F1] hover:bg-[#E6F4F1] text-[#003835] border border-[#CBD5E1] text-xs font-semibold uppercase tracking-wider transition-colors"
+                  className="w-full py-2.5 rounded-full bg-[#E6F4F1] hover:bg-[#E6F4F1] text-[#003835] border border-[#CBD5E1] text-xs font-semibold uppercase tracking-wider transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Instant Express Checkout
                 </button>
@@ -364,7 +476,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
                 : 'border-transparent text-[#8A859E] hover:text-[#1A1A1A]'
             }`}
           >
-            Active Compounds & INCI
+            Key Ingredients
           </button>
           <button
             onClick={() => setActiveTab('usage')}
@@ -375,6 +487,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
             }`}
           >
             How To Use
+          </button>
+          <button
+            onClick={() => setActiveTab('details')}
+            className={`pb-2 text-xs font-semibold uppercase tracking-wider transition-all border-b-2 whitespace-nowrap ${
+              activeTab === 'details'
+                ? 'border-lumiere-purple text-lumiere-purple'
+                : 'border-transparent text-[#8A859E] hover:text-[#1A1A1A]'
+            }`}
+          >
+            Product Details
           </button>
           <button
             onClick={() => setActiveTab('clinical')}
@@ -417,33 +539,35 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
 
         {activeTab === 'ingredients' && (
           <div className="space-y-6">
-            {/* Active compounds */}
-            <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[#1A1A1A] mb-3">
-                Key Bio-Actives & Concentrations
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {product.activeCompounds.map((comp, idx) => (
-                  <div key={idx} className="bg-[#FAF9F7] p-3.5 rounded-xl border border-[#EAE2F8]">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="font-semibold text-xs text-[#1A1A1A]">{comp.name}</span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-lumiere-purple text-white">
-                        {comp.percentage}
-                      </span>
+            {product.activeCompounds && product.activeCompounds.length > 0 && (
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#1A1A1A] mb-3">
+                  Key Bio-Actives & Concentrations
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {product.activeCompounds.map((comp, idx) => (
+                    <div key={idx} className="bg-[#FAF9F7] p-3.5 rounded-xl border border-[#EAE2F8]">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-semibold text-xs text-[#1A1A1A]">{comp.name}</span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-lumiere-purple text-white">
+                          {comp.percentage}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#666666] leading-relaxed">{comp.description}</p>
                     </div>
-                    <p className="text-[11px] text-[#666666] leading-relaxed">{comp.description}</p>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
-            {/* Full INCI list */}
             <div>
               <h4 className="text-xs font-bold uppercase tracking-wider text-[#1A1A1A] mb-2">
-                Complete Ingredients (INCI)
+                Key Ingredients & Complete Formula (INCI)
               </h4>
               <p className="text-xs text-[#666666] leading-relaxed bg-[#FAF9F7] p-4 rounded-xl border border-[#F0EBF7]">
-                {product.ingredientsList.join(', ')}.
+                {product.ingredientsList && product.ingredientsList.length > 0
+                  ? `${product.ingredientsList.join(', ')}.`
+                  : 'Authentic dermatological formulation ingredients verified on packaging.'}
               </p>
             </div>
           </div>
@@ -466,6 +590,36 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
                 <span className="font-semibold text-lumiere-purple block mb-1">Evening Routine (PM)</span>
                 <span className="text-[#666666]">Apply after double cleansing to facilitate overnight cellular regeneration.</span>
               </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'details' && (
+          <div className="space-y-4 max-w-3xl">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#1A1A1A]">
+              Product Specifications &amp; Authenticity Details
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="p-3.5 rounded-xl bg-[#FAF9F7] border border-[#F0EBF7]">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#8A859E] block mb-0.5">
+                  Brand
+                </span>
+                <span className="font-semibold text-[#1A1A1A]">{derivedBrand}</span>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[#FAF9F7] border border-[#F0EBF7]">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#8A859E] block mb-0.5">
+                  Volume / Size
+                </span>
+                <span className="font-semibold text-[#1A1A1A]">{effectiveVolume}</span>
+              </div>
+              {detailRows.map((row, idx) => (
+                <div key={idx} className="p-3.5 rounded-xl bg-[#FAF9F7] border border-[#F0EBF7]">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#8A859E] block mb-0.5">
+                    {row.label}
+                  </span>
+                  <span className="font-semibold text-[#1A1A1A]">{row.value}</span>
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -611,7 +765,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ onOpenChec
                   </p>
                 </div>
                 <div className="pt-3 mt-2 border-t border-[#F2EDFA] flex items-center justify-between">
-                  <span className="text-base font-bold text-[#1A1A1A]">${rel.price.toFixed(2)}</span>
+                  <span className="text-base font-bold text-[#1A1A1A]">{formatPrice(rel.price)}</span>
                   <div className="flex items-center space-x-1.5">
                     <Link
                       to={`/product/${rel.id}`}

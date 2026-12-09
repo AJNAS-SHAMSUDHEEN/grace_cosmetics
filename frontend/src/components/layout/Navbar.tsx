@@ -16,6 +16,7 @@ import {
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useAuth } from '../../context/AuthContext';
+import { useCurrency, CURRENCY_OPTIONS, CurrencyCode } from '../../context/CurrencyContext';
 import { MEGA_MENU_CATEGORIES, TopCategoryNav } from '../../data/megaMenuCategories';
 
 interface NavbarProps {
@@ -32,6 +33,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const { totalItems } = useCart();
   const { wishlistIds } = useWishlist();
   const { user, isAdmin, openLoginModal, logout } = useAuth();
+  const { currency, setCurrency } = useCurrency();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -153,8 +155,23 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           </form>
 
-          {/* RIGHT ACTIONS: Wishlist (desktop), Cart, Account */}
-          <div className="flex items-center space-x-3 sm:space-x-5 shrink-0">
+          {/* RIGHT ACTIONS: Currency Switcher, Wishlist (desktop), Cart, Account */}
+          <div className="flex items-center space-x-2.5 sm:space-x-4 shrink-0">
+            <label className="sr-only" htmlFor="navbar-currency-select">Select Currency</label>
+            <select
+              id="navbar-currency-select"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+              aria-label="Currency selector"
+              className="bg-white/10 hover:bg-white/20 text-white border border-white/25 rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wide focus:outline-none focus:ring-1 focus:ring-white cursor-pointer"
+            >
+              {CURRENCY_OPTIONS.map((opt) => (
+                <option key={opt.code} value={opt.code} className="text-[#111827] bg-white">
+                  {opt.shortLabel}
+                </option>
+              ))}
+            </select>
+
             <button
               type="button"
               onClick={onOpenWishlist}
@@ -473,6 +490,28 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               Rituals
             </Link>
+          </div>
+
+          <div className="pt-1 border-t border-gray-100">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+              Display Currency
+            </span>
+            <div className="grid grid-cols-4 gap-1.5">
+              {CURRENCY_OPTIONS.map((opt) => (
+                <button
+                  key={opt.code}
+                  type="button"
+                  onClick={() => setCurrency(opt.code)}
+                  className={`py-1.5 rounded-lg text-[11px] font-bold border transition-colors ${
+                    currency === opt.code
+                      ? 'bg-[#003835] text-white border-[#003835]'
+                      : 'bg-gray-50 text-gray-700 border-gray-200'
+                  }`}
+                >
+                  {opt.code === 'AED' ? 'UAE' : opt.code}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="pt-1 flex items-center justify-between gap-2">

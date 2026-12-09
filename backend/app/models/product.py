@@ -7,6 +7,7 @@ class Product(Base):
     __tablename__ = "products"
 
     id = Column(String, primary_key=True, index=True)
+    brand = Column(String, default="", index=True)
     name = Column(String, nullable=False, index=True)
     sub_title = Column(String, nullable=False)
     category = Column(String, nullable=False, index=True)
@@ -26,8 +27,10 @@ class Product(Base):
     usage_directions = Column(Text, default="Apply gently onto clean face morning and evening.")
     skin_type = Column(Text, default='["All Skin Types"]')  # JSON string
     texture = Column(String, default="Silky Liquid")
+    product_details = Column(Text, default="")
     in_stock = Column(Boolean, default=True)
     stock_count = Column(Integer, default=50)
+    variants = Column(Text, default="[]")  # JSON string of [{label, price, original_price, stock_count}]
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     reviews = relationship("Review", back_populates="product", cascade="all, delete-orphan")

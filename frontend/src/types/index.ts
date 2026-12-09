@@ -1,8 +1,16 @@
+export interface ProductVariant {
+  label: string;
+  price: number;
+  originalPrice?: number;
+  stockCount: number;
+}
+
 export interface Product {
   id: string;
+  brand?: string;
   name: string;
   subTitle: string;
-  category: 'Skincare' | 'Cleansers' | 'Serums' | 'Moisturizers' | 'Sunscreen' | 'Face Masks' | 'Beauty Essentials';
+  category: 'Skincare' | 'Cleansers' | 'Serums' | 'Moisturizers' | 'Sunscreen' | 'Face Masks' | 'Beauty Essentials' | string;
   price: number;
   originalPrice?: number;
   rating: number;
@@ -23,10 +31,12 @@ export interface Product {
   usageDirections: string;
   skinType: string[];
   texture: string;
+  productDetails?: string;
   finishColor?: string;
   is3dAvailable?: boolean;
   inStock?: boolean;
   stockCount?: number;
+  variants?: ProductVariant[];
 }
 
 export interface Collection {
@@ -92,9 +102,17 @@ export interface UserProfile {
   createdAt: string;
 }
 
-export type OrderStatus = 'processing' | 'shipped' | 'delivered' | 'cancelled';
+export type OrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'packed'
+  | 'processing'
+  | 'shipped'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'cancelled';
 export type PaymentMethod = 'cod' | 'card_test';
-export type PaymentStatus = 'paid' | 'pending' | 'failed';
+export type PaymentStatus = 'paid' | 'pending' | 'failed' | 'expired' | 'refunded';
 
 export interface Order {
   id: string;
@@ -108,15 +126,35 @@ export interface Order {
   subtotal: number;
   shippingFee: number;
   discount: number;
+  taxAmount?: number;
   total: number;
+  currencyCode?: 'INR' | 'QAR' | 'AED' | 'USD' | string;
+  exchangeRate?: number;
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   orderStatus: OrderStatus;
   couponCode?: string;
   notes?: string;
+  courierName?: string;
+  trackingNumber?: string;
+  trackingUrl?: string;
+  refundStatus?: string;
+  refundAmount?: number;
   createdAt: string;
   updatedAt: string;
   estimatedDelivery: string;
+}
+
+export interface ReturnRequest {
+  id: number;
+  order_id: number;
+  order_number: string;
+  user_id: string;
+  reason: string;
+  status: 'requested' | 'approved' | 'rejected' | 'picked_up' | 'checked' | 'refunded';
+  refund_amount: number;
+  admin_notes?: string;
+  created_at?: string;
 }
 
 export interface Coupon {
@@ -125,6 +163,9 @@ export interface Coupon {
   minOrder: number;
   description: string;
   isActive: boolean;
+  expiresAt?: string;
+  usageLimit?: number;
+  usedCount?: number;
 }
 
 export interface ProductReview {

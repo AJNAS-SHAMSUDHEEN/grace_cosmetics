@@ -18,10 +18,12 @@ import {
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
+import { useCurrency } from '../context/CurrencyContext';
 
 export const SolutionsPage: React.FC = () => {
   const { addToCart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
+  const { formatPrice } = useCurrency();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedConcern, setSelectedConcern] = useState<string | null>(null);
@@ -353,7 +355,7 @@ export const SolutionsPage: React.FC = () => {
                   </div>
 
                   <div className="pt-3 mt-3 border-t border-[#F2EDFA] flex items-center justify-between">
-                    <span className="text-base sm:text-lg font-bold text-[#1A1A1A]">${product.price.toFixed(2)}</span>
+                    <span className="text-base sm:text-lg font-bold text-[#1A1A1A]">{formatPrice(product.price)}</span>
                     <div className="flex items-center space-x-1.5">
                       <Link
                         to={`/product/${product.id}`}

@@ -1,8 +1,56 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useShop } from '../context/ShopContext';
-import { Product, OrderStatus, Coupon } from '../types';
+import { CurrencyCode, useCurrency } from '../context/CurrencyContext';
+import { Product, ProductVariant, OrderStatus, Coupon, ReturnRequest } from '../types';
 import { api } from '../services/api';
+
+async function compressImageForUpload(file: File): Promise<File> {
+  if (!file.type.startsWith('image/') || typeof document === 'undefined') return file;
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1200;
+        const needsResize = img.naturalWidth > maxDim || img.naturalHeight > maxDim;
+        const needsCompress = file.size > 150 * 1024 || needsResize;
+        if (!needsCompress) {
+          resolve(file);
+          return;
+        }
+        const scale = needsResize
+          ? Math.min(maxDim / img.naturalWidth, maxDim / img.naturalHeight)
+          : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(file);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob || blob.size >= file.size) {
+              resolve(file);
+              return;
+            }
+            const baseName = file.name.replace(/\.[^/.]+$/, '');
+            resolve(new File([blob], `${baseName}.webp`, { type: 'image/webp' }));
+          },
+          'image/webp',
+          0.85
+        );
+      };
+      img.onerror = () => resolve(file);
+      img.src = (ev.target?.result as string) || '';
+    };
+    reader.onerror = () => resolve(file);
+    reader.readAsDataURL(file);
+  });
+}
 import {
   LayoutDashboard,
   Package,
@@ -42,11 +90,13 @@ interface StoredMediaFile {
 }
 
 export const AdminPage: React.FC = () => {
-  const { user, isAdmin, loginAsDemoAdmin } = useAuth();
+  const { user, isAdmin, openLoginModal } = useAuth();
+  const { formatPrice } = useCurrency();
   const {
     products,
     orders,
     coupons,
+    refreshProducts,
     addProduct,
     updateProduct,
     bulkImportProducts,
@@ -58,7 +108,45 @@ export const AdminPage: React.FC = () => {
     analytics,
   } = useShop();
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'products' | 'photos' | 'orders' | 'coupons'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'products' | 'photos' | 'orders' | 'returns' | 'customers' | 'coupons' | 'categories' | 'logs'>('dashboard');
+  const [returnsList, setReturnsList] = useState<ReturnRequest[]>([]);
+  const [customersList, setCustomersList] = useState<any[]>([]);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [lowStockProducts, setLowStockProducts] = useState<any[]>([]);
+  const [categoriesList, setCategoriesList] = useState<any[]>([]);
+  const [bannersList, setBannersList] = useState<any[]>([]);
+  const [newCategoryForm, setNewCategoryForm] = useState({ name: '', description: '' });
+  const [newBannerForm, setNewBannerForm] = useState({ title: '', subtitle: '', image_url: '', link_url: '/catalog' });
+  const [refundedOrderIds, setRefundedOrderIds] = useState<Record<string, boolean>>({});
+  const [trackingForm, setTrackingForm] = useState({ courier_name: '', tracking_number: '', tracking_url: '' });
+
+  useEffect(() => {
+    if (!isAdmin || !localStorage.getItem('grace_auth_token')) return;
+    api.admin.getCategories().then((rows) => {
+      if (Array.isArray(rows)) setCategoriesList(rows);
+    }).catch(() => { });
+    if (activeTab === 'dashboard') {
+      api.admin.getAnalytics().then((data) => {
+        if (Array.isArray(data?.low_stock_products)) setLowStockProducts(data.low_stock_products);
+      }).catch(() => { });
+    } else if (activeTab === 'returns') {
+      api.admin.getReturns().then((rows) => {
+        if (Array.isArray(rows)) setReturnsList(rows);
+      }).catch(() => { });
+    } else if (activeTab === 'customers') {
+      api.admin.getCustomers().then((rows) => {
+        if (Array.isArray(rows)) setCustomersList(rows);
+      }).catch(() => { });
+    } else if (activeTab === 'categories') {
+      api.admin.getBanners().then((rows) => {
+        if (Array.isArray(rows)) setBannersList(rows);
+      }).catch(() => { });
+    } else if (activeTab === 'logs') {
+      api.admin.getAuditLogs().then((rows) => {
+        if (Array.isArray(rows)) setAuditLogs(rows);
+      }).catch(() => { });
+    }
+  }, [isAdmin, activeTab]);
 
   // Search in products & orders
   const [productSearch, setProductSearch] = useState('');
@@ -75,11 +163,23 @@ export const AdminPage: React.FC = () => {
   const [activeFolderPickerProdId, setActiveFolderPickerProdId] = useState<string | null>(null);
   const [uploadingForProdId, setUploadingForProdId] = useState<string | null>(null);
   const csvImportInputRef = useRef<HTMLInputElement>(null);
+  const [isExcelImportOpen, setIsExcelImportOpen] = useState(false);
+  const [excelUpdateExisting, setExcelUpdateExisting] = useState(true);
+  const [isImportingExcel, setIsImportingExcel] = useState(false);
+  const [excelImportResult, setExcelImportResult] = useState<{
+    imported: number;
+    updated: number;
+    skipped: number;
+    photos_extracted: number;
+    total_processed: number;
+    message: string;
+  } | null>(null);
 
   // Add / Edit Product Modal
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [newProd, setNewProd] = useState<Partial<Product>>({
+    brand: '',
     name: '',
     subTitle: '',
     category: 'Skincare',
@@ -90,8 +190,14 @@ export const AdminPage: React.FC = () => {
     image: '/products/abib-glutathiosome-dark-spot-pad.jpg',
     description: '',
     shortDescription: '',
+    keyBenefits: [],
+    ingredientsList: [],
+    skinType: ['All Skin Types'],
+    usageDirections: '',
+    productDetails: '',
     inStock: true,
     stockCount: 50,
+    variants: [],
   });
 
   // Order Details Modal
@@ -105,6 +211,8 @@ export const AdminPage: React.FC = () => {
     minOrder: 25,
     description: '',
     isActive: true,
+    expiresAt: '',
+    usageLimit: undefined,
   });
 
   // Image Upload & Dimension Inspection State
@@ -151,8 +259,9 @@ export const AdminPage: React.FC = () => {
     }
 
     setIsProcessingImage(true);
-    const sizeInKb = (file.size / 1024).toFixed(1);
-    const sizeFormatted = file.size > 1024 * 1024 ? `${(file.size / (1024 * 1024)).toFixed(2)} MB` : `${sizeInKb} KB`;
+    const optimizedFile = await compressImageForUpload(file);
+    const sizeInKb = (optimizedFile.size / 1024).toFixed(1);
+    const sizeFormatted = optimizedFile.size > 1024 * 1024 ? `${(optimizedFile.size / (1024 * 1024)).toFixed(2)} MB` : `${sizeInKb} KB`;
 
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -170,12 +279,12 @@ export const AdminPage: React.FC = () => {
           aspectRatio: isSquare ? '1:1 Square' : `${width}:${height} (${ratio})`,
           isSquare,
           sizeFormatted,
-          fileName: file.name,
+          fileName: optimizedFile.name,
         });
 
         // Attempt upload to backend API if available, or fallback to Data URL
         try {
-          const uploaded = await api.products.uploadImage(file);
+          const uploaded = await api.products.uploadImage(optimizedFile);
           if (uploaded && uploaded.url) {
             setNewProd((prev) => ({ ...prev, image: uploaded.url }));
             setUploadedImagePreview(uploaded.url);
@@ -193,7 +302,7 @@ export const AdminPage: React.FC = () => {
       };
       img.src = dataUrl;
     };
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(optimizedFile);
   };
 
   // One-click Auto Square to ideal 1:1 format (800x800)
@@ -248,10 +357,11 @@ export const AdminPage: React.FC = () => {
 
     setIsUploadingGallery(true);
 
-    for (const file of files) {
-      if (!file.type.startsWith('image/')) continue;
-      if (file.size > 5 * 1024 * 1024) continue;
+    for (const rawFile of files) {
+      if (!rawFile.type.startsWith('image/')) continue;
+      if (rawFile.size > 5 * 1024 * 1024) continue;
 
+      const file = await compressImageForUpload(rawFile);
       const sizeInKb = (file.size / 1024).toFixed(1);
       const sizeFormatted = file.size > 1024 * 1024 ? `${(file.size / (1024 * 1024)).toFixed(2)} MB` : `${sizeInKb} KB`;
 
@@ -363,14 +473,14 @@ export const AdminPage: React.FC = () => {
       prev.map((g) =>
         g.id === id
           ? {
-              id: g.id,
-              url: currentCover,
-              name: currentCoverMeta?.fileName || 'Previous Cover',
-              width: currentCoverMeta?.width,
-              height: currentCoverMeta?.height,
-              isSquare: currentCoverMeta?.isSquare,
-              sizeFormatted: currentCoverMeta?.sizeFormatted,
-            }
+            id: g.id,
+            url: currentCover,
+            name: currentCoverMeta?.fileName || 'Previous Cover',
+            width: currentCoverMeta?.width,
+            height: currentCoverMeta?.height,
+            isSquare: currentCoverMeta?.isSquare,
+            sizeFormatted: currentCoverMeta?.sizeFormatted,
+          }
           : g
       )
     );
@@ -407,13 +517,13 @@ export const AdminPage: React.FC = () => {
         prev.map((g) =>
           g.id === id
             ? {
-                ...g,
-                url: squaredDataUrl,
-                width: 800,
-                height: 800,
-                isSquare: true,
-                sizeFormatted: 'Optimized 800×800',
-              }
+              ...g,
+              url: squaredDataUrl,
+              width: 800,
+              height: 800,
+              isSquare: true,
+              sizeFormatted: 'Optimized 800×800',
+            }
             : g
         )
       );
@@ -432,14 +542,16 @@ export const AdminPage: React.FC = () => {
             Admin Privileges Required
           </h2>
           <p className="text-xs text-[#6B7280] mt-1">
-            You must be signed in with an authorized store administrator account to view the Grace Beauty Store operations dashboard.
+            {user
+              ? 'Your current account does not have administrator permissions. Sign in with an authorized store administrator account.'
+              : 'You must be signed in with an authorized store administrator account to view the Grace Beauty Store operations dashboard.'}
           </p>
         </div>
         <button
-          onClick={loginAsDemoAdmin}
+          onClick={openLoginModal}
           className="w-full py-3 rounded-full bg-[#003835] hover:bg-[#002C2A] text-white text-xs font-bold uppercase tracking-wider transition-colors shadow-md cursor-pointer"
         >
-          ⚡ Sign In as Demo Admin
+          Sign In as Administrator
         </button>
       </div>
     );
@@ -492,6 +604,7 @@ export const AdminPage: React.FC = () => {
   const openEditProductModal = (prod: Product) => {
     setEditingProductId(prod.id);
     setNewProd({
+      brand: prod.brand || '',
       name: prod.name,
       subTitle: prod.subTitle,
       category: prod.category,
@@ -502,8 +615,14 @@ export const AdminPage: React.FC = () => {
       image: prod.image,
       description: prod.description,
       shortDescription: prod.shortDescription,
+      keyBenefits: prod.keyBenefits || [],
+      ingredientsList: prod.ingredientsList || [],
+      skinType: prod.skinType || ['All Skin Types'],
+      usageDirections: prod.usageDirections || '',
+      productDetails: prod.productDetails || '',
       inStock: prod.inStock !== false,
       stockCount: prod.stockCount ?? 50,
+      variants: prod.variants ? [...prod.variants] : [],
     });
     setUploadedImagePreview(prod.image);
     setImageMeta(null);
@@ -533,7 +652,8 @@ export const AdminPage: React.FC = () => {
     setUploadingForProdId(product.id);
     const uploadedUrls: string[] = [];
 
-    for (const file of validFiles) {
+    for (const rawFile of validFiles) {
+      const file = await compressImageForUpload(rawFile);
       const dataUrl = await new Promise<string>((resolve) => {
         const reader = new FileReader();
         reader.onload = (ev) => resolve((ev.target?.result as string) || '');
@@ -574,8 +694,30 @@ export const AdminPage: React.FC = () => {
     setUploadingForProdId(null);
   };
 
-  // Bulk Excel / CSV Importer
+  // Bulk Excel (.xlsx with embedded images) / CSV Importer
   const handleCsvFileImport = async (file: File) => {
+    setIsImportingExcel(true);
+    setExcelImportResult(null);
+    const lowerName = file.name.toLowerCase();
+
+    // Primary path: upload .xlsx or .csv directly to backend importer (handles embedded Excel images at scale!)
+    if (lowerName.endsWith('.xlsx') || localStorage.getItem('grace_auth_token')) {
+      try {
+        const res = await api.products.bulkImportExcel(file, excelUpdateExisting);
+        await refreshProducts();
+        setExcelImportResult(res);
+        setIsImportingExcel(false);
+        return;
+      } catch (err: any) {
+        if (lowerName.endsWith('.xlsx')) {
+          alert(err?.message || 'Failed to import .xlsx workbook. Verify you are signed in as Admin.');
+          setIsImportingExcel(false);
+          return;
+        }
+        // For .csv when offline, continue to local CSV fallback below
+      }
+    }
+
     const text = await file.text();
     const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
     // Simple RFC-4180 aware CSV line parser
@@ -635,21 +777,27 @@ export const AdminPage: React.FC = () => {
       const brand = (r[2] || 'Abib').trim();
       const name = r[3].trim();
       const desc = (r[4] || '').trim();
+      const suitableRaw = (r[7] || '').trim();
+      const suitableList = suitableRaw && suitableRaw !== '—'
+        ? suitableRaw.split(/[,\n]+/).map((s) => s.trim()).filter(Boolean)
+        : ['All Skin Types'];
+      const detailsText = (r[9] && r[9] !== '—') ? r[9].trim() : `Brand: ${brand}\nProduct: ${name}`;
       const bKey = brand.toLowerCase();
       const placeholder = `/products/placeholder-${['abib', 'anua', 'skala', 'medicube'].includes(bKey) ? bKey : 'abib'}.svg`;
       const img = r[1]?.trim() || placeholder;
       parsedItems.push({
+        brand,
         name,
         subTitle: `${brand} Formulation`,
         category: name.toLowerCase().includes('serum')
           ? 'Serums'
           : name.toLowerCase().includes('cream') || name.toLowerCase().includes('moistur')
-          ? 'Moisturizers'
-          : name.toLowerCase().includes('cleans')
-          ? 'Cleansers'
-          : name.toLowerCase().includes('sun')
-          ? 'Sunscreen'
-          : 'Skincare',
+            ? 'Moisturizers'
+            : name.toLowerCase().includes('cleans')
+              ? 'Cleansers'
+              : name.toLowerCase().includes('sun')
+                ? 'Sunscreen'
+                : 'Skincare',
         price: 26,
         originalPrice: 32,
         rating: 4.9,
@@ -664,8 +812,9 @@ export const AdminPage: React.FC = () => {
         ingredientsList: (r[6] || '').split('\n').filter((x) => x.trim() && x.trim() !== '—'),
         activeCompounds: [],
         usageDirections: (r[8] && r[8] !== '—') ? r[8] : 'Apply as directed.',
-        skinType: ['All Skin Types'],
-        texture: `Original ${brand}`,
+        skinType: suitableList,
+        texture: `Brand: ${brand}`,
+        productDetails: detailsText,
         inStock: true,
         stockCount: 50,
       });
@@ -673,10 +822,19 @@ export const AdminPage: React.FC = () => {
 
     if (parsedItems.length === 0) {
       alert('No product rows found in the uploaded CSV.');
+      setIsImportingExcel(false);
       return;
     }
     const count = await bulkImportProducts(parsedItems);
-    alert(`Imported ${count} rows from Excel CSV! New products added to catalog.`);
+    setExcelImportResult({
+      imported: count,
+      updated: 0,
+      skipped: 0,
+      photos_extracted: 0,
+      total_processed: parsedItems.length,
+      message: `Imported ${count} rows from CSV.`,
+    });
+    setIsImportingExcel(false);
   };
 
   const handleCreateProduct = async (e: React.FormEvent) => {
@@ -687,32 +845,17 @@ export const AdminPage: React.FC = () => {
     const allGallery = Array.from(
       new Set([primary, ...galleryItems.map((g) => g.url)].filter(Boolean))
     );
+    const cleanedVariants = (newProd.variants || [])
+      .filter((v) => v.label && v.label.trim().length > 0 && Number(v.price) > 0)
+      .map((v) => ({
+        label: v.label.trim(),
+        price: Number(v.price),
+        stockCount: Math.max(0, Number(v.stockCount ?? 0)),
+      }));
 
-    await addProduct({
-      name: newProd.name,
-      subTitle: newProd.subTitle || 'Clinical formulation',
-      category: (newProd.category as any) || 'Skincare',
-      price: Number(newProd.price),
-      originalPrice: newProd.originalPrice ? Number(newProd.originalPrice) : undefined,
-      rating: 5.0,
-      reviewCount: 1,
-      volume: newProd.volume || '50ml',
-      tag: (newProd.tag as any) || 'New',
-      image: primary,
-      gallery: allGallery,
-      description: newProd.description || 'Authentic K-Beauty formulation.',
-      shortDescription: newProd.shortDescription || newProd.subTitle || '',
-      keyBenefits: ['Original imported formulation', 'Clinically verified'],
-      ingredientsList: ['Active Botanicals', 'Cellular Peptides'],
-      activeCompounds: [],
-      usageDirections: 'Apply onto cleansed skin.',
-      skinType: ['All Skin Types'],
-      texture: 'Silky Texture',
-      inStock: newProd.inStock !== false,
-      stockCount: newProd.stockCount || 50,
-    });
     if (editingProductId) {
       await updateProduct(editingProductId, {
+        brand: newProd.brand || '',
         name: newProd.name,
         subTitle: newProd.subTitle || 'Clinical formulation',
         category: (newProd.category as any) || 'Skincare',
@@ -724,11 +867,18 @@ export const AdminPage: React.FC = () => {
         gallery: allGallery,
         description: newProd.description || 'Authentic K-Beauty formulation.',
         shortDescription: newProd.shortDescription || newProd.subTitle || '',
+        keyBenefits: newProd.keyBenefits && newProd.keyBenefits.length > 0 ? newProd.keyBenefits : ['Original imported formulation', 'Clinically verified'],
+        ingredientsList: newProd.ingredientsList && newProd.ingredientsList.length > 0 ? newProd.ingredientsList : ['Active Botanicals', 'Cellular Peptides'],
+        usageDirections: newProd.usageDirections || 'Apply onto cleansed skin.',
+        skinType: newProd.skinType && newProd.skinType.length > 0 ? newProd.skinType : ['All Skin Types'],
+        productDetails: newProd.productDetails || '',
         inStock: newProd.inStock !== false,
         stockCount: newProd.stockCount || 50,
+        variants: cleanedVariants,
       });
     } else {
       await addProduct({
+        brand: newProd.brand || '',
         name: newProd.name,
         subTitle: newProd.subTitle || 'Clinical formulation',
         category: (newProd.category as any) || 'Skincare',
@@ -742,14 +892,16 @@ export const AdminPage: React.FC = () => {
         gallery: allGallery,
         description: newProd.description || 'Authentic K-Beauty formulation.',
         shortDescription: newProd.shortDescription || newProd.subTitle || '',
-        keyBenefits: ['Original imported formulation', 'Clinically verified'],
-        ingredientsList: ['Active Botanicals', 'Cellular Peptides'],
+        keyBenefits: newProd.keyBenefits && newProd.keyBenefits.length > 0 ? newProd.keyBenefits : ['Original imported formulation', 'Clinically verified'],
+        ingredientsList: newProd.ingredientsList && newProd.ingredientsList.length > 0 ? newProd.ingredientsList : ['Active Botanicals', 'Cellular Peptides'],
         activeCompounds: [],
-        usageDirections: 'Apply onto cleansed skin.',
-        skinType: ['All Skin Types'],
-        texture: 'Silky Texture',
+        usageDirections: newProd.usageDirections || 'Apply onto cleansed skin.',
+        skinType: newProd.skinType && newProd.skinType.length > 0 ? newProd.skinType : ['All Skin Types'],
+        texture: newProd.brand ? `Brand: ${newProd.brand}` : 'Silky Texture',
+        productDetails: newProd.productDetails || '',
         inStock: newProd.inStock !== false,
         stockCount: newProd.stockCount || 50,
+        variants: cleanedVariants,
       });
     }
 
@@ -759,6 +911,7 @@ export const AdminPage: React.FC = () => {
     setGalleryUrlInput('');
     setShowGalleryUrlInput(false);
     setNewProd({
+      brand: '',
       name: '',
       subTitle: '',
       category: 'Skincare',
@@ -769,8 +922,14 @@ export const AdminPage: React.FC = () => {
       image: '/products/abib-glutathiosome-dark-spot-pad.jpg',
       description: '',
       shortDescription: '',
+      keyBenefits: [],
+      ingredientsList: [],
+      skinType: ['All Skin Types'],
+      usageDirections: '',
+      productDetails: '',
       inStock: true,
       stockCount: 50,
+      variants: [],
     });
   };
 
@@ -780,6 +939,8 @@ export const AdminPage: React.FC = () => {
     addCoupon({
       ...newCoupon,
       code: newCoupon.code.toUpperCase().trim(),
+      expiresAt: newCoupon.expiresAt ? new Date(newCoupon.expiresAt).toISOString() : undefined,
+      usageLimit: newCoupon.usageLimit && Number(newCoupon.usageLimit) > 0 ? Number(newCoupon.usageLimit) : undefined,
     });
     setIsAddCouponOpen(false);
     setNewCoupon({
@@ -788,6 +949,8 @@ export const AdminPage: React.FC = () => {
       minOrder: 25,
       description: '',
       isActive: true,
+      expiresAt: '',
+      usageLimit: undefined,
     });
   };
 
@@ -812,41 +975,37 @@ export const AdminPage: React.FC = () => {
         <div className="flex flex-wrap p-1 bg-[#F1F5F9] rounded-full border border-[#CBD5E1] text-xs font-semibold gap-1">
           <button
             onClick={() => setActiveTab('dashboard')}
-            className={`px-4 py-2 rounded-full transition-all cursor-pointer ${
-              activeTab === 'dashboard'
-                ? 'bg-[#003835] text-white shadow-xs'
-                : 'text-[#374151] hover:text-[#003835]'
-            }`}
+            className={`px-4 py-2 rounded-full transition-all cursor-pointer ${activeTab === 'dashboard'
+              ? 'bg-[#003835] text-white shadow-xs'
+              : 'text-[#374151] hover:text-[#003835]'
+              }`}
           >
             Dashboard
           </button>
           <button
             onClick={() => setActiveTab('products')}
-            className={`px-4 py-2 rounded-full transition-all cursor-pointer ${
-              activeTab === 'products'
-                ? 'bg-[#003835] text-white shadow-xs'
-                : 'text-[#374151] hover:text-[#003835]'
-            }`}
+            className={`px-4 py-2 rounded-full transition-all cursor-pointer ${activeTab === 'products'
+              ? 'bg-[#003835] text-white shadow-xs'
+              : 'text-[#374151] hover:text-[#003835]'
+              }`}
           >
             Products ({products.length})
           </button>
           <button
             onClick={() => setActiveTab('photos')}
-            className={`px-4 py-2 rounded-full transition-all cursor-pointer flex items-center space-x-1.5 ${
-              activeTab === 'photos'
-                ? 'bg-[#003835] text-white shadow-xs'
-                : 'text-[#374151] hover:text-[#003835]'
-            }`}
+            className={`px-4 py-2 rounded-full transition-all cursor-pointer flex items-center space-x-1.5 ${activeTab === 'photos'
+              ? 'bg-[#003835] text-white shadow-xs'
+              : 'text-[#374151] hover:text-[#003835]'
+              }`}
           >
             <Camera className="w-3.5 h-3.5" />
             <span>Photo Session</span>
             {products.filter((p) => isPlaceholderImage(p.image)).length > 0 && (
               <span
-                className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                  activeTab === 'photos'
-                    ? 'bg-white text-[#003835]'
-                    : 'bg-amber-100 text-amber-800'
-                }`}
+                className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${activeTab === 'photos'
+                  ? 'bg-white text-[#003835]'
+                  : 'bg-amber-100 text-amber-800'
+                  }`}
               >
                 {products.filter((p) => isPlaceholderImage(p.image)).length}
               </span>
@@ -854,23 +1013,57 @@ export const AdminPage: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveTab('orders')}
-            className={`px-4 py-2 rounded-full transition-all cursor-pointer ${
-              activeTab === 'orders'
-                ? 'bg-[#003835] text-white shadow-xs'
-                : 'text-[#374151] hover:text-[#003835]'
-            }`}
+            className={`px-4 py-2 rounded-full transition-all cursor-pointer ${activeTab === 'orders'
+              ? 'bg-[#003835] text-white shadow-xs'
+              : 'text-[#374151] hover:text-[#003835]'
+              }`}
           >
             Orders ({orders.length})
           </button>
           <button
+            onClick={() => setActiveTab('returns')}
+            className={`px-4 py-2 rounded-full transition-all cursor-pointer ${activeTab === 'returns'
+              ? 'bg-[#003835] text-white shadow-xs'
+              : 'text-[#374151] hover:text-[#003835]'
+              }`}
+          >
+            Returns
+          </button>
+          <button
+            onClick={() => setActiveTab('customers')}
+            className={`px-4 py-2 rounded-full transition-all cursor-pointer ${activeTab === 'customers'
+              ? 'bg-[#003835] text-white shadow-xs'
+              : 'text-[#374151] hover:text-[#003835]'
+              }`}
+          >
+            Customers
+          </button>
+          <button
             onClick={() => setActiveTab('coupons')}
-            className={`px-4 py-2 rounded-full transition-all cursor-pointer ${
-              activeTab === 'coupons'
-                ? 'bg-[#003835] text-white shadow-xs'
-                : 'text-[#374151] hover:text-[#003835]'
-            }`}
+            className={`px-4 py-2 rounded-full transition-all cursor-pointer ${activeTab === 'coupons'
+              ? 'bg-[#003835] text-white shadow-xs'
+              : 'text-[#374151] hover:text-[#003835]'
+              }`}
           >
             Coupons ({coupons.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('categories')}
+            className={`px-4 py-2 rounded-full transition-all cursor-pointer ${activeTab === 'categories'
+              ? 'bg-[#003835] text-white shadow-xs'
+              : 'text-[#374151] hover:text-[#003835]'
+              }`}
+          >
+            Categories &amp; Banners
+          </button>
+          <button
+            onClick={() => setActiveTab('logs')}
+            className={`px-4 py-2 rounded-full transition-all cursor-pointer ${activeTab === 'logs'
+              ? 'bg-[#003835] text-white shadow-xs'
+              : 'text-[#374151] hover:text-[#003835]'
+              }`}
+          >
+            Audit Logs
           </button>
         </div>
       </div>
@@ -886,7 +1079,7 @@ export const AdminPage: React.FC = () => {
                 <DollarSign className="w-4 h-4" />
               </div>
               <div className="text-2xl sm:text-3xl font-serif font-bold text-[#111827]">
-                ${analytics.totalRevenue.toFixed(2)}
+                {formatPrice(analytics.totalRevenue)}
               </div>
               <span className="text-[11px] text-emerald-600 font-medium flex items-center space-x-1">
                 <TrendingUp className="w-3 h-3" />
@@ -974,10 +1167,10 @@ export const AdminPage: React.FC = () => {
                         {new Date(ord.createdAt).toLocaleDateString()}
                       </td>
                       <td className="py-3 font-bold text-[#111827]">
-                        ${ord.total.toFixed(2)}
+                        {formatPrice(ord.total, (ord.currencyCode as CurrencyCode) || 'USD', ord.exchangeRate)}
                       </td>
                       <td className="py-3 capitalize text-[#374151]">
-                        {ord.paymentMethod === 'cod' ? 'COD (Pending)' : 'Card (Paid)'}
+                        {ord.paymentMethod === 'cod' ? `COD (${ord.paymentStatus})` : `Online (${ord.paymentStatus})`}
                       </td>
                       <td className="py-3">
                         <select
@@ -985,15 +1178,25 @@ export const AdminPage: React.FC = () => {
                           onChange={(e) => updateOrderStatus(ord.id, e.target.value as OrderStatus)}
                           className="bg-white border border-[#E5E7EB] rounded-lg px-2 py-1 text-xs font-semibold focus:outline-none focus:border-[#003835] cursor-pointer"
                         >
-                          <option value="processing">Processing</option>
+                          <option value="pending">Pending</option>
+                          <option value="confirmed">Confirmed</option>
+                          <option value="packed">Packed</option>
                           <option value="shipped">Shipped</option>
+                          <option value="out_for_delivery">Out for Delivery</option>
                           <option value="delivered">Delivered</option>
                           <option value="cancelled">Cancelled</option>
                         </select>
                       </td>
                       <td className="py-3 text-right">
                         <button
-                          onClick={() => setSelectedOrder(ord)}
+                          onClick={() => {
+                            setSelectedOrder(ord);
+                            setTrackingForm({
+                              courier_name: ord.courierName || '',
+                              tracking_number: ord.trackingNumber || '',
+                              tracking_url: ord.trackingUrl || '',
+                            });
+                          }}
                           className="p-1 rounded-lg text-gray-400 hover:text-[#003835] hover:bg-rose-50"
                         >
                           <Eye className="w-4 h-4" />
@@ -1005,6 +1208,31 @@ export const AdminPage: React.FC = () => {
               </table>
             </div>
           </div>
+
+          {lowStockProducts.length > 0 && (
+            <div className="bg-white rounded-3xl border border-amber-200 p-6 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="font-serif text-base font-semibold text-amber-900 flex items-center space-x-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-600" />
+                  <span>Low &amp; Out-of-Stock Alerts ({lowStockProducts.length})</span>
+                </h3>
+                <button
+                  onClick={() => setActiveTab('products')}
+                  className="text-xs font-semibold text-[#003835] hover:underline"
+                >
+                  Restock Inventory →
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                {lowStockProducts.slice(0, 6).map((lp) => (
+                  <div key={lp.id} className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 flex items-center justify-between">
+                    <span className="font-medium text-amber-950 truncate pr-2">{lp.name}</span>
+                    <span className="font-bold text-rose-700 shrink-0">{lp.stock_count} left</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1034,19 +1262,24 @@ export const AdminPage: React.FC = () => {
               <input
                 ref={csvImportInputRef}
                 type="file"
-                accept=".csv,text/csv"
+                accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
                 className="hidden"
                 onChange={(e) => {
-                  if (e.target.files?.[0]) handleCsvFileImport(e.target.files[0]);
+                  const chosen = e.target.files?.[0];
+                  e.target.value = '';
+                  if (chosen) handleCsvFileImport(chosen);
                 }}
               />
               <button
                 type="button"
-                onClick={() => csvImportInputRef.current?.click()}
-                className="px-4 py-2.5 rounded-full bg-white hover:bg-gray-50 border border-[#CBD5E1] text-[#111827] text-xs font-bold uppercase tracking-wider transition-colors shadow-xs flex items-center space-x-2 cursor-pointer"
+                onClick={() => {
+                  setExcelImportResult(null);
+                  setIsExcelImportOpen(true);
+                }}
+                className="px-4 py-2.5 rounded-full bg-[#E6F4F1] hover:bg-[#003835] hover:text-white border border-[#CBD5E1] text-[#003835] text-xs font-bold uppercase tracking-wider transition-colors shadow-xs flex items-center space-x-2 cursor-pointer"
               >
-                <FileSpreadsheet className="w-4 h-4 text-[#003835]" />
-                <span>Import Excel / CSV</span>
+                <FileSpreadsheet className="w-4 h-4" />
+                <span>Import Excel (.xlsx / Photos)</span>
               </button>
 
               <button
@@ -1126,16 +1359,15 @@ export const AdminPage: React.FC = () => {
                       </div>
                     </td>
                     <td className="py-3 text-[#374151] font-medium">{p.category}</td>
-                    <td className="py-3 font-bold text-[#111827]">${p.price}</td>
+                    <td className="py-3 font-bold text-[#111827]">{formatPrice(p.price)}</td>
                     <td className="py-3 text-[#6B7280]">{p.volume}</td>
                     <td className="py-3">
                       <button
                         onClick={() => toggleStock(p.id)}
-                        className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
-                          p.inStock !== false
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                            : 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'
-                        }`}
+                        className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${p.inStock !== false
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                          : 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'
+                          }`}
                       >
                         {p.inStock !== false ? 'In Stock' : 'Out of Stock'}
                       </button>
@@ -1233,11 +1465,10 @@ export const AdminPage: React.FC = () => {
                   key={pill.id}
                   type="button"
                   onClick={() => setPhotoFilter(pill.id)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                    photoFilter === pill.id
-                      ? 'bg-[#0B1324] text-white'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${photoFilter === pill.id
+                    ? 'bg-[#0B1324] text-white'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
                 >
                   {pill.label}
                 </button>
@@ -1493,10 +1724,33 @@ export const AdminPage: React.FC = () => {
                       {ord.items.length} items
                     </td>
                     <td className="py-3 font-bold text-[#111827]">
-                      ${ord.total.toFixed(2)}
+                      {formatPrice(ord.total, (ord.currencyCode as CurrencyCode) || 'USD', ord.exchangeRate)}
                     </td>
                     <td className="py-3 capitalize text-[#374151]">
-                      {ord.paymentMethod === 'cod' ? 'COD' : 'Card (Paid)'}
+                      <div>
+                        {ord.paymentMethod === 'cod' ? `COD (${ord.paymentStatus})` : `Online (${ord.paymentStatus})`}
+                      </div>
+                      {ord.refundStatus === 'pending' && !refundedOrderIds[ord.id] && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.admin.markOrderRefunded(Number(ord.id));
+                              setRefundedOrderIds((prev) => ({ ...prev, [ord.id]: true }));
+                            } catch (err: any) {
+                              alert(err?.message || 'Unable to mark order as refunded.');
+                            }
+                          }}
+                          className="mt-1 px-2 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-bold cursor-pointer"
+                        >
+                          Mark Refunded
+                        </button>
+                      )}
+                      {(ord.refundStatus === 'completed' || ord.refundStatus === 'refunded' || refundedOrderIds[ord.id]) && (
+                        <span className="mt-1 inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+                          Refunded
+                        </span>
+                      )}
                     </td>
                     <td className="py-3">
                       <select
@@ -1504,15 +1758,25 @@ export const AdminPage: React.FC = () => {
                         onChange={(e) => updateOrderStatus(ord.id, e.target.value as OrderStatus)}
                         className="bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-1 text-xs font-semibold focus:outline-none focus:border-[#003835] cursor-pointer"
                       >
-                        <option value="processing">Processing</option>
+                        <option value="pending">Pending</option>
+                        <option value="confirmed">Confirmed</option>
+                        <option value="packed">Packed</option>
                         <option value="shipped">Shipped</option>
+                        <option value="out_for_delivery">Out for Delivery</option>
                         <option value="delivered">Delivered</option>
                         <option value="cancelled">Cancelled</option>
                       </select>
                     </td>
                     <td className="py-3 text-right">
                       <button
-                        onClick={() => setSelectedOrder(ord)}
+                        onClick={() => {
+                          setSelectedOrder(ord);
+                          setTrackingForm({
+                            courier_name: ord.courierName || '',
+                            tracking_number: ord.trackingNumber || '',
+                            tracking_url: ord.trackingUrl || '',
+                          });
+                        }}
                         className="p-1.5 rounded-lg text-gray-400 hover:text-[#003835] hover:bg-rose-50"
                       >
                         <Eye className="w-4 h-4" />
@@ -1557,8 +1821,17 @@ export const AdminPage: React.FC = () => {
                   </span>
                 </div>
 
-                <p className="text-xs text-[#374151] leading-relaxed">{c.description}</p>
-                <p className="text-[11px] text-[#6B7280]">Min. Order Requirement: ${c.minOrder}</p>
+                <p className="text-[#374151] leading-relaxed">{c.description}</p>
+                <div className="space-y-1 text-[11px] text-[#6B7280]">
+                  <p>Min. Order Requirement: {formatPrice(c.minOrder)}</p>
+                  <p>
+                    Redemptions: <strong>{c.usedCount ?? 0}</strong>
+                    {c.usageLimit ? ` / ${c.usageLimit}` : ' / Unlimited'}
+                  </p>
+                  {c.expiresAt && (
+                    <p>Expires: {new Date(c.expiresAt).toLocaleDateString()}</p>
+                  )}
+                </div>
 
                 <div className="pt-2 border-t border-[#F3F4F6] flex justify-end">
                   <button
@@ -1572,6 +1845,322 @@ export const AdminPage: React.FC = () => {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* TAB: CATEGORIES & BANNERS */}
+      {activeTab === 'categories' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Categories Manager */}
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-4">
+            <h2 className="font-serif text-lg font-semibold text-[#111827]">
+              Store Categories ({categoriesList.length})
+            </h2>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!newCategoryForm.name.trim()) return;
+                try {
+                  const created = await api.admin.createCategory({
+                    name: newCategoryForm.name.trim(),
+                    description: newCategoryForm.description.trim(),
+                  });
+                  setCategoriesList((prev) => [...prev, created]);
+                  setNewCategoryForm({ name: '', description: '' });
+                } catch (err: any) {
+                  alert(err?.message || 'Unable to create category.');
+                }
+              }}
+              className="flex flex-col sm:flex-row gap-2"
+            >
+              <input
+                type="text"
+                required
+                placeholder="Category name (e.g. Toners)"
+                value={newCategoryForm.name}
+                onChange={(e) => setNewCategoryForm({ ...newCategoryForm, name: e.target.value })}
+                className="flex-1 bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
+              />
+              <input
+                type="text"
+                placeholder="Short description"
+                value={newCategoryForm.description}
+                onChange={(e) => setNewCategoryForm({ ...newCategoryForm, description: e.target.value })}
+                className="flex-1 bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
+              />
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#003835] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
+              >
+                Add
+              </button>
+            </form>
+
+            {categoriesList.length === 0 ? (
+              <p className="text-xs text-[#6B7280] py-4">
+                No custom database categories created yet. Default storefront categories remain active.
+              </p>
+            ) : (
+              <div className="divide-y divide-[#F3F4F6]">
+                {categoriesList.map((cat) => (
+                  <div key={cat.id} className="py-3 flex items-center justify-between text-xs">
+                    <div>
+                      <span className="font-semibold text-[#111827] block">{cat.name}</span>
+                      <span className="text-[11px] text-[#6B7280]">
+                        /{cat.slug} {cat.description ? `• ${cat.description}` : ''}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await api.admin.deleteCategory(cat.id);
+                        setCategoriesList((prev) => prev.filter((item) => item.id !== cat.id));
+                      }}
+                      className="text-gray-400 hover:text-rose-600 p-1 cursor-pointer"
+                      title="Delete Category"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Banners Manager */}
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-4">
+            <h2 className="font-serif text-lg font-semibold text-[#111827]">
+              Promotional Banners ({bannersList.length})
+            </h2>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!newBannerForm.title.trim()) return;
+                try {
+                  const created = await api.admin.createBanner({
+                    title: newBannerForm.title.trim(),
+                    subtitle: newBannerForm.subtitle.trim(),
+                    image_url: newBannerForm.image_url.trim(),
+                    link_url: newBannerForm.link_url.trim() || '/catalog',
+                  });
+                  setBannersList((prev) => [created, ...prev]);
+                  setNewBannerForm({ title: '', subtitle: '', image_url: '', link_url: '/catalog' });
+                } catch (err: any) {
+                  alert(err?.message || 'Unable to create banner.');
+                }
+              }}
+              className="space-y-2"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  required
+                  placeholder="Banner title (e.g. K-Beauty Glass Skin Event)"
+                  value={newBannerForm.title}
+                  onChange={(e) => setNewBannerForm({ ...newBannerForm, title: e.target.value })}
+                  className="bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
+                />
+                <input
+                  type="text"
+                  placeholder="Subtitle / Offer tag"
+                  value={newBannerForm.subtitle}
+                  onChange={(e) => setNewBannerForm({ ...newBannerForm, subtitle: e.target.value })}
+                  className="bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  placeholder="Image URL (optional)"
+                  value={newBannerForm.image_url}
+                  onChange={(e) => setNewBannerForm({ ...newBannerForm, image_url: e.target.value })}
+                  className="bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
+                />
+                <input
+                  type="text"
+                  placeholder="Link path (e.g. /catalog?category=Serums)"
+                  value={newBannerForm.link_url}
+                  onChange={(e) => setNewBannerForm({ ...newBannerForm, link_url: e.target.value })}
+                  className="bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
+                />
+              </div>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#003835] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
+              >
+                Publish Banner
+              </button>
+            </form>
+
+            {bannersList.length === 0 ? (
+              <p className="text-xs text-[#6B7280] py-4">No promotional banners published yet.</p>
+            ) : (
+              <div className="divide-y divide-[#F3F4F6]">
+                {bannersList.map((b) => (
+                  <div key={b.id} className="py-3 flex items-center justify-between text-xs gap-3">
+                    <div className="min-w-0">
+                      <span className="font-semibold text-[#111827] block truncate">{b.title}</span>
+                      {b.subtitle && <span className="text-[11px] text-[#6B7280] block truncate">{b.subtitle}</span>}
+                      <span className="text-[10px] font-mono text-[#003835]">{b.link_url || '/catalog'}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await api.admin.deleteBanner(b.id);
+                        setBannersList((prev) => prev.filter((item) => item.id !== b.id));
+                      }}
+                      className="text-gray-400 hover:text-rose-600 p-1 shrink-0 cursor-pointer"
+                      title="Delete Banner"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB: RETURNS & REFUNDS */}
+      {activeTab === 'returns' && (
+        <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-4">
+          <h2 className="font-serif text-lg font-semibold text-[#111827]">
+            Return Requests &amp; Refunds ({returnsList.length})
+          </h2>
+          {returnsList.length === 0 ? (
+            <p className="text-xs text-[#6B7280] py-6">No return requests submitted yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#F3F4F6] text-[#6B7280] uppercase text-[10px]">
+                    <th className="pb-2">Order #</th>
+                    <th className="pb-2">Reason</th>
+                    <th className="pb-2">Refund Amount</th>
+                    <th className="pb-2">Stage</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F3F4F6]">
+                  {returnsList.map((ret) => (
+                    <tr key={ret.id}>
+                      <td className="py-3 font-mono font-bold text-[#003835]">#{ret.order_number}</td>
+                      <td className="py-3 text-[#374151]">{ret.reason}</td>
+                      <td className="py-3 font-bold">{formatPrice(ret.refund_amount)}</td>
+                      <td className="py-3">
+                        <select
+                          value={ret.status}
+                          onChange={async (e) => {
+                            try {
+                              const updated = await api.admin.updateReturn(ret.id, e.target.value);
+                              setReturnsList((prev) => prev.map((r) => (r.id === ret.id ? updated : r)));
+                            } catch (err: any) {
+                              alert(err?.message || 'Invalid return stage transition');
+                            }
+                          }}
+                          className="bg-white border border-[#E5E7EB] rounded-lg px-2 py-1 text-xs font-semibold"
+                        >
+                          <option value="requested">Requested</option>
+                          <option value="approved">Approved</option>
+                          <option value="rejected">Rejected</option>
+                          <option value="picked_up">Picked Up</option>
+                          <option value="checked">Checked</option>
+                          <option value="refunded">Refunded</option>
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB: CUSTOMERS */}
+      {activeTab === 'customers' && (
+        <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-4">
+          <h2 className="font-serif text-lg font-semibold text-[#111827]">
+            Registered Customers ({customersList.length})
+          </h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#F3F4F6] text-[#6B7280] uppercase text-[10px]">
+                  <th className="pb-2">Customer</th>
+                  <th className="pb-2">Phone</th>
+                  <th className="pb-2">Orders</th>
+                  <th className="pb-2">Account Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F3F4F6]">
+                {customersList.map((c) => (
+                  <tr key={c.uid}>
+                    <td className="py-3">
+                      <span className="font-semibold text-[#111827] block">{c.display_name}</span>
+                      <span className="text-[11px] text-[#6B7280]">{c.email}</span>
+                    </td>
+                    <td className="py-3 text-[#374151]">{c.phone || '—'}</td>
+                    <td className="py-3 font-semibold">{c.orders_count}</td>
+                    <td className="py-3">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await api.admin.toggleCustomerActive(c.uid);
+                          setCustomersList((prev) =>
+                            prev.map((row) => (row.uid === c.uid ? { ...row, is_active: res.is_active } : row))
+                          );
+                        }}
+                        className={`px-3 py-1 rounded-full text-[11px] font-semibold border cursor-pointer ${c.is_active
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          : 'bg-rose-50 text-rose-800 border-rose-200'
+                          }`}
+                      >
+                        {c.is_active ? 'Active' : 'Suspended'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: AUDIT LOGS */}
+      {activeTab === 'logs' && (
+        <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-4">
+          <h2 className="font-serif text-lg font-semibold text-[#111827]">
+            Administrator Activity Audit Logs
+          </h2>
+          {auditLogs.length === 0 ? (
+            <p className="text-xs text-[#6B7280] py-6">No admin actions recorded yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#F3F4F6] text-[#6B7280] uppercase text-[10px]">
+                    <th className="pb-2">Time</th>
+                    <th className="pb-2">Admin</th>
+                    <th className="pb-2">Action</th>
+                    <th className="pb-2">Target</th>
+                    <th className="pb-2">Details</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F3F4F6]">
+                  {auditLogs.map((log) => (
+                    <tr key={log.id}>
+                      <td className="py-2.5 text-[#6B7280]">{new Date(log.created_at).toLocaleString()}</td>
+                      <td className="py-2.5 font-medium">{log.admin_email}</td>
+                      <td className="py-2.5 font-mono text-[#003835] font-semibold">{log.action}</td>
+                      <td className="py-2.5">{log.target_type} #{log.target_id}</td>
+                      <td className="py-2.5 text-[#374151]">{log.details}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
@@ -1608,18 +2197,32 @@ export const AdminPage: React.FC = () => {
             </div>
 
             <form onSubmit={handleCreateProduct} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-[#374151] mb-1">
-                  Product Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newProd.name}
-                  onChange={(e) => setNewProd({ ...newProd, name: e.target.value })}
-                  placeholder="e.g. Abib Heartleaf Calming Cream"
-                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#374151] mb-1">
+                    Brand *
+                  </label>
+                  <input
+                    type="text"
+                    value={newProd.brand || ''}
+                    onChange={(e) => setNewProd({ ...newProd, brand: e.target.value })}
+                    placeholder="e.g. Abib, ANUA, Skala"
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-[#374151] mb-1">
+                    Product Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newProd.name}
+                    onChange={(e) => setNewProd({ ...newProd, name: e.target.value })}
+                    placeholder="e.g. Abib Heartleaf Calming Cream"
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
+                  />
+                </div>
               </div>
 
               <div>
@@ -1646,13 +2249,22 @@ export const AdminPage: React.FC = () => {
                     onChange={(e) => setNewProd({ ...newProd, category: e.target.value as any })}
                     className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
                   >
-                    <option value="Skincare">Skincare</option>
-                    <option value="Serums">Serums</option>
-                    <option value="Moisturizers">Moisturizers</option>
-                    <option value="Cleansers">Cleansers</option>
-                    <option value="Sunscreen">Sunscreen</option>
-                    <option value="Face Masks">Face Masks</option>
-                    <option value="Beauty Essentials">Beauty Essentials</option>
+                    {Array.from(
+                      new Set([
+                        'Skincare',
+                        'Serums',
+                        'Moisturizers',
+                        'Cleansers',
+                        'Sunscreen',
+                        'Face Masks',
+                        'Beauty Essentials',
+                        ...categoriesList.map((c) => c.name).filter(Boolean),
+                      ])
+                    ).map((catName) => (
+                      <option key={catName} value={catName}>
+                        {catName}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -1714,22 +2326,20 @@ export const AdminPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setImageSourceMode('upload')}
-                      className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
-                        imageSourceMode === 'upload'
-                          ? 'bg-[#003835] text-white shadow-2xs'
-                          : 'text-[#374151] hover:text-[#003835]'
-                      }`}
+                      className={`px-3 py-1 rounded-full transition-all cursor-pointer ${imageSourceMode === 'upload'
+                        ? 'bg-[#003835] text-white shadow-2xs'
+                        : 'text-[#374151] hover:text-[#003835]'
+                        }`}
                     >
                       📁 Upload File
                     </button>
                     <button
                       type="button"
                       onClick={() => setImageSourceMode('url')}
-                      className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
-                        imageSourceMode === 'url'
-                          ? 'bg-[#003835] text-white shadow-2xs'
-                          : 'text-[#374151] hover:text-[#003835]'
-                      }`}
+                      className={`px-3 py-1 rounded-full transition-all cursor-pointer ${imageSourceMode === 'url'
+                        ? 'bg-[#003835] text-white shadow-2xs'
+                        : 'text-[#374151] hover:text-[#003835]'
+                        }`}
                     >
                       🔗 Image URL
                     </button>
@@ -1766,11 +2376,10 @@ export const AdminPage: React.FC = () => {
                         }
                       }}
                       onClick={() => fileInputRef.current?.click()}
-                      className={`relative rounded-2xl border-2 border-dashed p-4 text-center cursor-pointer transition-all ${
-                        isDragging
-                          ? 'border-[#003835] bg-[#E6F4F1]'
-                          : 'border-[#CBD5E1] hover:border-[#003835] bg-[#F8FAFC]'
-                      }`}
+                      className={`relative rounded-2xl border-2 border-dashed p-4 text-center cursor-pointer transition-all ${isDragging
+                        ? 'border-[#003835] bg-[#E6F4F1]'
+                        : 'border-[#CBD5E1] hover:border-[#003835] bg-[#F8FAFC]'
+                        }`}
                     >
                       <div className="flex flex-col items-center justify-center space-y-1.5">
                         <div className="w-10 h-10 rounded-full bg-white border border-[#CBD5E1] text-[#003835] flex items-center justify-center shadow-2xs">
@@ -2039,6 +2648,191 @@ export const AdminPage: React.FC = () => {
                 )}
               </div>
 
+              {/* FULL PRODUCT INFO FIELDS MATCHING EXCEL COLUMNS */}
+              <div className="space-y-3 pt-2 border-t border-[#F3F4F6]">
+                <div>
+                  <label className="block text-xs font-semibold text-[#374151] mb-1">
+                    Description
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={newProd.description || ''}
+                    onChange={(e) => setNewProd({ ...newProd, description: e.target.value })}
+                    placeholder="Detailed product overview..."
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#374151] mb-1">
+                      Key Benefits (one per line)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={(newProd.keyBenefits || []).join('\n')}
+                      onChange={(e) =>
+                        setNewProd({
+                          ...newProd,
+                          keyBenefits: e.target.value.split('\n').map((s) => s.trim()).filter(Boolean),
+                        })
+                      }
+                      placeholder="Brightens dark spots&#10;Deep hydration"
+                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#374151] mb-1">
+                      Key Ingredients (comma separated)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={(newProd.ingredientsList || []).join(', ')}
+                      onChange={(e) =>
+                        setNewProd({
+                          ...newProd,
+                          ingredientsList: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                        })
+                      }
+                      placeholder="Glutathione, Niacinamide, Panthenol"
+                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#374151] mb-1">
+                      Suitable For (comma separated)
+                    </label>
+                    <input
+                      type="text"
+                      value={(newProd.skinType || []).join(', ')}
+                      onChange={(e) =>
+                        setNewProd({
+                          ...newProd,
+                          skinType: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                        })
+                      }
+                      placeholder="All Skin Types, Sensitive Skin"
+                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#374151] mb-1">
+                      How to Use
+                    </label>
+                    <input
+                      type="text"
+                      value={newProd.usageDirections || ''}
+                      onChange={(e) => setNewProd({ ...newProd, usageDirections: e.target.value })}
+                      placeholder="Apply gently morning & evening"
+                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#374151] mb-1">
+                    Product Details (Specs, Quantity, Variant)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={newProd.productDetails || ''}
+                    onChange={(e) => setNewProd({ ...newProd, productDetails: e.target.value })}
+                    placeholder="Brand: Abib&#10;Variant: Vita Jelly&#10;Quantity: 60 patches"
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* PRODUCT VARIANTS (SIZE / PRICE / STOCK) */}
+              <div className="space-y-2.5 pt-2 border-t border-[#F3F4F6]">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-[#374151] flex items-center space-x-1.5">
+                    <Layers className="w-3.5 h-3.5 text-[#003835]" />
+                    <span>Size / Shade Variants ({(newProd.variants || []).length})</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const current: ProductVariant[] = newProd.variants || [];
+                      setNewProd({
+                        ...newProd,
+                        variants: [
+                          ...current,
+                          {
+                            label: '30ml',
+                            price: Number(newProd.price || 24),
+                            stockCount: Number(newProd.stockCount ?? 25),
+                          },
+                        ],
+                      });
+                    }}
+                    className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-[#E6F4F1] text-[#003835] text-[10px] font-bold hover:bg-[#CBD5E1]/40 transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Add Variant</span>
+                  </button>
+                </div>
+
+                {(newProd.variants || []).length > 0 && (
+                  <div className="space-y-2 bg-[#F8FAFC] p-2.5 rounded-2xl border border-[#E5E7EB]">
+                    {(newProd.variants || []).map((v, idx) => (
+                      <div key={idx} className="grid grid-cols-12 gap-1.5 items-center text-[11px]">
+                        <input
+                          type="text"
+                          placeholder="e.g. 50ml / Shade 21"
+                          value={v.label}
+                          onChange={(e) => {
+                            const updated = [...(newProd.variants || [])];
+                            updated[idx] = { ...updated[idx], label: e.target.value };
+                            setNewProd({ ...newProd, variants: updated });
+                          }}
+                          className="col-span-5 bg-white border border-[#E5E7EB] rounded-lg px-2 py-1 text-xs"
+                        />
+                        <input
+                          type="number"
+                          step="0.01"
+                          min={0.01}
+                          placeholder="Price $"
+                          value={v.price}
+                          onChange={(e) => {
+                            const updated = [...(newProd.variants || [])];
+                            updated[idx] = { ...updated[idx], price: Number(e.target.value) };
+                            setNewProd({ ...newProd, variants: updated });
+                          }}
+                          className="col-span-3 bg-white border border-[#E5E7EB] rounded-lg px-2 py-1 text-xs"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          placeholder="Stock"
+                          value={v.stockCount}
+                          onChange={(e) => {
+                            const updated = [...(newProd.variants || [])];
+                            updated[idx] = { ...updated[idx], stockCount: Number(e.target.value) };
+                            setNewProd({ ...newProd, variants: updated });
+                          }}
+                          className="col-span-3 bg-white border border-[#E5E7EB] rounded-lg px-2 py-1 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = (newProd.variants || []).filter((_, i) => i !== idx);
+                            setNewProd({ ...newProd, variants: updated });
+                          }}
+                          className="col-span-1 text-gray-400 hover:text-rose-600 flex justify-center cursor-pointer"
+                          title="Remove Variant"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div className="flex justify-end space-x-2 pt-3">
                 <button
                   type="button"
@@ -2106,9 +2900,72 @@ export const AdminPage: React.FC = () => {
                 ))}
               </div>
 
-              <div className="pt-2 border-t border-[#F3F4F6] flex justify-between font-bold text-sm text-[#111827]">
-                <span>Total Amount:</span>
-                <span className="text-[#003835]">${selectedOrder.total.toFixed(2)}</span>
+              <div className="pt-2 border-t border-[#F3F4F6] flex items-center justify-between font-bold text-sm text-[#111827]">
+                <div>
+                  <span>Total Amount:</span>
+                  {(selectedOrder.refundStatus === 'pending' && !refundedOrderIds[selectedOrder.id]) && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await api.admin.markOrderRefunded(Number(selectedOrder.id));
+                          setRefundedOrderIds((prev) => ({ ...prev, [selectedOrder.id]: true }));
+                          setSelectedOrder({ ...selectedOrder, refundStatus: 'refunded', paymentStatus: 'refunded' });
+                        } catch (err: any) {
+                          alert(err?.message || 'Unable to mark order refunded.');
+                        }
+                      }}
+                      className="ml-3 px-3 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold cursor-pointer"
+                    >
+                      Mark Refunded
+                    </button>
+                  )}
+                </div>
+                <span className="text-[#003835]">
+                  {formatPrice(selectedOrder.total, (selectedOrder.currencyCode as CurrencyCode) || 'USD', selectedOrder.exchangeRate)}
+                </span>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-2 pt-3">
+                <span className="font-bold text-[#111827] block">Courier Tracking &amp; Dispatch</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Courier (e.g. Delhivery / BlueDart)"
+                    value={trackingForm.courier_name}
+                    onChange={(e) => setTrackingForm({ ...trackingForm, courier_name: e.target.value })}
+                    className="bg-white border border-[#E5E7EB] rounded-xl px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Tracking Number"
+                    value={trackingForm.tracking_number}
+                    onChange={(e) => setTrackingForm({ ...trackingForm, tracking_number: e.target.value })}
+                    className="bg-white border border-[#E5E7EB] rounded-xl px-2.5 py-1.5 text-xs font-mono"
+                  />
+                </div>
+                <input
+                  type="url"
+                  placeholder="Tracking URL (optional)"
+                  value={trackingForm.tracking_url}
+                  onChange={(e) => setTrackingForm({ ...trackingForm, tracking_url: e.target.value })}
+                  className="w-full bg-white border border-[#E5E7EB] rounded-xl px-2.5 py-1.5 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await updateOrderStatus(selectedOrder.id, selectedOrder.orderStatus, trackingForm);
+                    setSelectedOrder({
+                      ...selectedOrder,
+                      courierName: trackingForm.courier_name,
+                      trackingNumber: trackingForm.tracking_number,
+                      trackingUrl: trackingForm.tracking_url,
+                    });
+                  }}
+                  className="px-4 py-1.5 rounded-full bg-[#003835] text-white text-xs font-semibold cursor-pointer"
+                >
+                  Save Courier Tracking
+                </button>
               </div>
             </div>
           </div>
@@ -2171,6 +3028,38 @@ export const AdminPage: React.FC = () => {
                     required
                     value={newCoupon.minOrder}
                     onChange={(e) => setNewCoupon({ ...newCoupon, minOrder: Number(e.target.value) })}
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#374151] mb-1">
+                    Expiry Date (Optional)
+                  </label>
+                  <input
+                    type="date"
+                    value={newCoupon.expiresAt || ''}
+                    onChange={(e) => setNewCoupon({ ...newCoupon, expiresAt: e.target.value })}
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#374151] mb-1">
+                    Usage Limit (Optional)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    placeholder="Unlimited"
+                    value={newCoupon.usageLimit ?? ''}
+                    onChange={(e) =>
+                      setNewCoupon({
+                        ...newCoupon,
+                        usageLimit: e.target.value ? Number(e.target.value) : undefined,
+                      })
+                    }
                     className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs"
                   />
                 </div>
@@ -2299,6 +3188,113 @@ export const AdminPage: React.FC = () => {
                   </div>
                 );
               })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: 1-CLICK LARGE-SCALE EXCEL (.XLSX + EMBEDDED PHOTOS) IMPORT */}
+      {isExcelImportOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            onClick={() => !isImportingExcel && setIsExcelImportOpen(false)}
+          />
+          <div className="relative w-full max-w-lg bg-white rounded-3xl p-6 shadow-2xl border border-[#E5E7EB] z-10 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#F3F4F6]">
+              <div>
+                <h3 className="font-serif text-lg font-bold text-[#111827]">
+                  Bulk Import Catalog via Excel (.xlsx)
+                </h3>
+                <p className="text-[11px] text-[#6B7280]">
+                  Import hundreds of products &amp; embedded column images in a single click.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isImportingExcel}
+                onClick={() => setIsExcelImportOpen(false)}
+                className="text-gray-400 hover:text-black cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] text-[11px] space-y-2">
+              <span className="font-bold text-[#003835] block">
+                Supported Excel Columns (Standard Order):
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  'No.',
+                  'Image (Embedded Photo / URL)',
+                  'Brand',
+                  'Product Name',
+                  'Description',
+                  'Key Benefits',
+                  'Key Ingredients',
+                  'Suitable For',
+                  'How to Use',
+                  'Product Details',
+                ].map((col) => (
+                  <span
+                    key={col}
+                    className="px-2 py-0.5 rounded-md bg-white border border-[#E5E7EB] text-[#374151] font-medium"
+                  >
+                    {col}
+                  </span>
+                ))}
+              </div>
+              <p className="text-[10px] text-[#6B7280]">
+                Optional extra columns supported: <strong>Category</strong>, <strong>Price</strong>,{' '}
+                <strong>Original Price</strong>, <strong>Stock</strong>, <strong>Volume</strong>.
+              </p>
+            </div>
+
+            <label className="flex items-center space-x-2 text-xs text-[#374151] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={excelUpdateExisting}
+                onChange={(e) => setExcelUpdateExisting(e.target.checked)}
+                className="rounded border-gray-300 text-[#003835] focus:ring-[#003835]"
+              />
+              <span>
+                Update existing products if <strong>Product Name</strong> already exists (recommended)
+              </span>
+            </label>
+
+            {excelImportResult && (
+              <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
+                <div className="font-bold flex items-center space-x-1.5">
+                  <CheckCircle className="w-4 h-4 text-emerald-600" />
+                  <span>Import Completed Successfully!</span>
+                </div>
+                <p>
+                  New Created: <strong>{excelImportResult.imported}</strong> • Updated Existing:{' '}
+                  <strong>{excelImportResult.updated}</strong> • Embedded Photos Extracted:{' '}
+                  <strong>{excelImportResult.photos_extracted}</strong> • Skipped:{' '}
+                  <strong>{excelImportResult.skipped}</strong>
+                </p>
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-2 border-t border-[#F3F4F6]">
+              <button
+                type="button"
+                onClick={() => api.products.downloadExcelTemplate().catch((err) => alert(err?.message || 'Download failed'))}
+                className="px-4 py-2 rounded-full border border-[#CBD5E1] text-xs font-semibold text-[#003835] hover:bg-[#E6F4F1] transition-colors cursor-pointer"
+              >
+                Download Sample .xlsx Template
+              </button>
+              <button
+                type="button"
+                disabled={isImportingExcel}
+                onClick={() => csvImportInputRef.current?.click()}
+                className="px-5 py-2.5 rounded-full bg-[#003835] hover:bg-[#002C2A] text-white text-xs font-bold uppercase tracking-wider shadow-xs flex items-center justify-center space-x-2 disabled:opacity-60 cursor-pointer"
+              >
+                <UploadCloud className="w-4 h-4" />
+                <span>{isImportingExcel ? 'Importing Catalog & Photos...' : 'Choose Excel (.xlsx / .csv) & Import'}</span>
+              </button>
             </div>
           </div>
         </div>

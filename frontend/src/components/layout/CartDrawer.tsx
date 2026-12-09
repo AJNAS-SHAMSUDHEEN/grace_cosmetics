@@ -1,7 +1,9 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, Trash2, Plus, Minus, ArrowRight, ShieldCheck, Sparkles, ShoppingBag } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
+import { useCurrency } from '../../context/CurrencyContext';
+import { api } from '../../services/api';
 
 interface CartDrawerProps {
   onOpenCheckoutModal: () => void;
@@ -23,27 +25,39 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     isCartOpen,
     setIsCartOpen,
   } = useCart();
+  const { formatPrice } = useCurrency();
 
   const [promoCode, setPromoCode] = useState('');
   const [discountPercent, setDiscountPercent] = useState<number>(0);
+  const [discountAmount, setDiscountAmount] = useState<number>(0);
   const [promoError, setPromoError] = useState<string | null>(null);
   const [promoSuccess, setPromoSuccess] = useState<string | null>(null);
 
   if (!isCartOpen) return null;
 
-  const handleApplyPromo = (e: React.FormEvent) => {
+  const handleApplyPromo = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (promoCode.trim().toUpperCase() === 'LUMIERE15' || promoCode.trim().toUpperCase() === 'AURA20') {
-      setDiscountPercent(15);
-      setPromoSuccess('Promo code applied: 15% discount!');
-      setPromoError(null);
-    } else {
-      setPromoError('Invalid code. Try "LUMIERE15"');
-      setPromoSuccess(null);
+    if (!promoCode.trim()) return;
+    setPromoError(null);
+    setPromoSuccess(null);
+    try {
+      const res = await api.coupons.validate(promoCode.trim(), subtotal);
+      if (res.valid) {
+        setDiscountPercent(Number(res.discount_percent || 0));
+        setDiscountAmount(Number(res.discount_amount || 0));
+        setPromoSuccess(res.message);
+      } else {
+        setDiscountPercent(0);
+        setDiscountAmount(0);
+        setPromoError(res.message || 'Invalid promotional code.');
+      }
+    } catch {
+      setDiscountPercent(0);
+      setDiscountAmount(0);
+      setPromoError('Could not validate coupon right now.');
     }
   };
 
-  const discountAmount = (subtotal * discountPercent) / 100;
   const shippingCost = subtotal >= freeShippingThreshold || subtotal === 0 ? 0 : 10;
   const finalTotal = Math.max(0, subtotal - discountAmount + shippingCost);
   const progressPercent = Math.min(100, Math.round((subtotal / freeShippingThreshold) * 100));
@@ -84,7 +98,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </span>
                 ) : (
                   <span>
-                    Add <strong className="text-lumiere-purple font-bold">${amountToFreeShipping.toFixed(0)}</strong> more for free shipping
+                    Add <strong className="text-lumiere-purple font-bold">{formatPrice(amountToFreeShipping)}</strong> more for free shipping
                   </span>
                 )}
               </span>
@@ -122,7 +136,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             ) : (
               items.map((item) => (
                 <div
-                  key={item.product.id}
+                  key={`${item.product.id}-${item.selectedVolume || item.product.volume}`}
                   className="flex space-x-3.5 p-3 rounded-2xl bg-[#FAF9F7] border border-[#EFEBF7]"
                 >
                   <img
@@ -137,7 +151,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           {item.product.name}
                         </h4>
                         <button
-                          onClick={() => removeFromCart(item.product.id)}
+                          onClick={() => removeFromCart(item.product.id, item.selectedVolume || item.product.volume)}
                           className="text-gray-400 hover:text-red-500 p-1 transition-colors"
                           title="Remove item"
                         >
@@ -153,14 +167,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       {/* Quantity Controls */}
                       <div className="flex items-center space-x-2 bg-white border border-gray-200 rounded-full px-2 py-0.5">
                         <button
-                          onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
+                          onClick={() => updateQuantity(item.product.id, item.quantity - 1, item.selectedVolume || item.product.volume)}
                           className="p-1 text-gray-500 hover:text-black"
                         >
                           <Minus className="w-3 h-3" />
                         </button>
                         <span className="text-xs font-semibold px-1">{item.quantity}</span>
                         <button
-                          onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
+                          onClick={() => updateQuantity(item.product.id, item.quantity + 1, item.selectedVolume || item.product.volume)}
                           className="p-1 text-gray-500 hover:text-black"
                         >
                           <Plus className="w-3 h-3" />
@@ -168,7 +182,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       </div>
 
                       <span className="text-sm font-bold text-[#1A1A1A]">
-                        ${(item.product.price * item.quantity).toFixed(2)}
+                        {formatPrice(item.product.price * item.quantity)}
                       </span>
                     </div>
                   </div>
@@ -184,7 +198,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <form onSubmit={handleApplyPromo} className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="Promo Code (try LUMIERE15)"
+                  placeholder="Promo Code (e.g. GRACE10)"
                   value={promoCode}
                   onChange={(e) => setPromoCode(e.target.value)}
                   className="flex-1 bg-[#FAF9F7] border border-[#E8DEF5] rounded-xl px-3 py-2 text-xs text-[#1A1A1A] focus:outline-none focus:border-lumiere-purple uppercase placeholder:normal-case"
@@ -203,21 +217,21 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <div className="space-y-1.5 text-xs text-gray-600 pt-1 border-t border-gray-100">
                 <div className="flex justify-between">
                   <span>Subtotal</span>
-                  <span>${subtotal.toFixed(2)}</span>
+                  <span>{formatPrice(subtotal)}</span>
                 </div>
                 {discountPercent > 0 && (
                   <div className="flex justify-between text-emerald-600 font-medium">
                     <span>Discount ({discountPercent}%)</span>
-                    <span>-${discountAmount.toFixed(2)}</span>
+                    <span>-{formatPrice(discountAmount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between">
                   <span>Shipping</span>
-                  <span>{shippingCost === 0 ? 'Free' : `$${shippingCost.toFixed(2)}`}</span>
+                  <span>{shippingCost === 0 ? 'Free' : formatPrice(shippingCost)}</span>
                 </div>
                 <div className="flex justify-between text-base font-bold text-[#1A1A1A] pt-2 border-t border-gray-200">
                   <span>Total</span>
-                  <span className="text-lumiere-purple">${finalTotal.toFixed(2)}</span>
+                  <span className="text-lumiere-purple">{formatPrice(finalTotal)}</span>
                 </div>
               </div>
 

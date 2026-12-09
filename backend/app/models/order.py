@@ -1,6 +1,7 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, Text, ForeignKey
 from datetime import datetime, timezone
+from sqlalchemy import Column, DateTime, Float, Integer, String, Text
 from app.database import Base
+
 
 class Order(Base):
     __tablename__ = "orders"
@@ -16,12 +17,26 @@ class Order(Base):
     subtotal = Column(Float, nullable=False)
     shipping_fee = Column(Float, default=0.0)
     discount = Column(Float, default=0.0)
+    tax_amount = Column(Float, default=0.0)
     total = Column(Float, nullable=False)
-    payment_method = Column(String, default="card_test")  # "cod" or "card_test"
-    payment_status = Column(String, default="pending")  # "paid", "pending", "failed"
-    order_status = Column(String, default="processing")  # "processing", "shipped", "delivered", "cancelled"
+    currency_code = Column(String, default="USD")
+    exchange_rate = Column(Float, default=1.0)
+    payment_method = Column(String, default="cod")  # "cod", "online_test", "card_test"
+    payment_status = Column(String, default="pending")  # "paid", "pending", "failed", "expired", "refunded"
+    order_status = Column(String, default="pending")  # "pending", "confirmed", "packed", "shipped", "out_for_delivery", "delivered", "cancelled"
     coupon_code = Column(String, nullable=True)
     notes = Column(Text, nullable=True)
+    idempotency_key = Column(String, unique=True, index=True, nullable=True)
+    courier_name = Column(String, nullable=True)
+    tracking_number = Column(String, nullable=True)
+    tracking_url = Column(String, nullable=True)
+    refund_status = Column(String, nullable=True)
+    refund_amount = Column(Float, default=0.0)
+    stock_reserved_until = Column(DateTime, nullable=True)
     estimated_delivery = Column(String, default="3-5 Business Days")
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    updated_at = Column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { PRODUCTS } from '../../data/products';
 import { Search, X, ShoppingBag } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
+import { useShop } from '../../context/ShopContext';
+import { useCurrency } from '../../context/CurrencyContext';
 
 interface GlobalSearchModalProps {
   isOpen: boolean;
@@ -17,6 +18,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const { addToCart } = useCart();
+  const { products } = useShop();
+  const { formatPrice } = useCurrency();
 
   useEffect(() => {
     if (isOpen) {
@@ -42,7 +45,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
   if (!isOpen) return null;
 
-  const results = PRODUCTS.filter((p) => {
+  const results = products.filter((p) => {
     if (!query) return true;
     const q = query.toLowerCase();
     return (
@@ -139,16 +142,21 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
                   <div className="flex items-center space-x-3">
                     <span className="font-serif text-sm font-bold text-[#1A1A1A]">
-                      ${product.price}
+                      {formatPrice(product.price)}
                     </span>
                     <button
+                      disabled={product.inStock === false || (product.stockCount ?? 1) <= 0}
                       onClick={(e) => {
                         e.stopPropagation();
                         addToCart(product, 1);
                         onClose();
                       }}
-                      className="p-2 rounded-full bg-white hover:bg-lumiere-purple text-gray-600 hover:text-white border border-gray-200 transition-colors shadow-xs"
-                      title="Quick Add"
+                      className="p-2 rounded-full bg-white hover:bg-lumiere-purple text-gray-600 hover:text-white border border-gray-200 transition-colors shadow-xs disabled:opacity-40 disabled:cursor-not-allowed"
+                      title={
+                        product.inStock === false || (product.stockCount ?? 1) <= 0
+                          ? 'Out of Stock'
+                          : 'Quick Add'
+                      }
                     >
                       <ShoppingBag className="w-3.5 h-3.5" />
                     </button>

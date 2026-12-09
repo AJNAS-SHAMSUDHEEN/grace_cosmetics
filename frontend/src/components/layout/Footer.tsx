@@ -192,6 +192,11 @@ export const Footer: React.FC = () => {
                   </Link>
                 </li>
                 <li>
+                  <Link to="/track-order" className="hover:text-white transition-colors">
+                    Track Your Order
+                  </Link>
+                </li>
+                <li>
                   <Link to="/solutions" className="hover:text-white transition-colors">
                     Targeted Skin Solutions
                   </Link>
@@ -202,13 +207,18 @@ export const Footer: React.FC = () => {
                   </Link>
                 </li>
                 <li>
+                  <Link to="/about" className="hover:text-white transition-colors">
+                    About Grace Beauty
+                  </Link>
+                </li>
+                <li>
                   <Link to="/contact" className="hover:text-white transition-colors">
                     Skin Concierge & Contact
                   </Link>
                 </li>
                 <li>
-                  <Link to="/admin" className="hover:text-white transition-colors">
-                    Store Admin Panel
+                  <Link to="/refund-policy" className="hover:text-white transition-colors">
+                    Returns &amp; Refunds
                   </Link>
                 </li>
               </ul>
@@ -254,15 +264,21 @@ export const Footer: React.FC = () => {
       <div className="bg-[#003331] border-t border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-white/70">
           <p>© {new Date().getFullYear()} Grace Beauty Store (G.B.S). All rights reserved.</p>
-          <div className="flex items-center space-x-5">
-            <Link to="/contact" className="hover:text-white transition-colors">
+          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
+            <Link to="/about" className="hover:text-white transition-colors">
+              About
+            </Link>
+            <Link to="/privacy-policy" className="hover:text-white transition-colors">
               Privacy Policy
             </Link>
-            <Link to="/contact" className="hover:text-white transition-colors">
-              Terms & Conditions
+            <Link to="/terms" className="hover:text-white transition-colors">
+              Terms &amp; Conditions
             </Link>
-            <Link to="/contact" className="hover:text-white transition-colors">
+            <Link to="/shipping-policy" className="hover:text-white transition-colors">
               Shipping Policy
+            </Link>
+            <Link to="/refund-policy" className="hover:text-white transition-colors">
+              Refund Policy
             </Link>
           </div>
         </div>

@@ -3,6 +3,7 @@ import { Product } from '../../types';
 import { Star, Heart, ShoppingBag, Sparkles, Eye } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
+import { useCurrency } from '../../context/CurrencyContext';
 
 interface ProductCardProps {
   product: Product;
@@ -12,6 +13,7 @@ interface ProductCardProps {
 export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenDetail }) => {
   const { addToCart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
+  const { formatPrice } = useCurrency();
 
   const isFavorited = isInWishlist(product.id);
 
@@ -112,11 +114,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenDetail 
         <div className="pt-3 border-t border-white/10 flex items-center justify-between">
           <div className="flex items-baseline space-x-2">
             <span className="font-serif text-2xl text-luxury-gold font-light">
-              ${product.price}
+              {formatPrice(product.price)}
             </span>
             {product.originalPrice && (
               <span className="text-xs font-mono text-white/40 line-through">
-                ${product.originalPrice}
+                {formatPrice(product.originalPrice)}
               </span>
             )}
           </div>

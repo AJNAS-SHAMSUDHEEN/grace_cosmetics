@@ -4,6 +4,7 @@ import { PRODUCTS } from '../../data/products';
 import { X, Star, Heart, ShoppingBag, Plus, Minus, Check } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
+import { useCurrency } from '../../context/CurrencyContext';
 
 interface ProductDetailModalProps {
   productId: string | null;
@@ -19,6 +20,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 }) => {
   const { addToCart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
+  const { formatPrice } = useCurrency();
 
   const product = PRODUCTS.find((p) => p.id === productId);
 
@@ -137,11 +139,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 {/* Price Display */}
                 <div className="flex items-baseline space-x-3">
                   <span className="font-serif text-3xl font-bold text-[#1A1A1A]">
-                    ${product.price}
+                    {formatPrice(product.price)}
                   </span>
                   {product.originalPrice && (
                     <span className="text-sm text-gray-400 line-through">
-                      ${product.originalPrice}
+                      {formatPrice(product.originalPrice)}
                     </span>
                   )}
                   <span className="text-xs text-emerald-600 font-medium">

@@ -16,17 +16,37 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthModalOpen: boolean;
   setIsAuthModalOpen: (open: boolean) => void;
-  authModalMode: 'login' | 'register';
-  setAuthModalMode: (mode: 'login' | 'register') => void;
+  authModalMode: 'login' | 'register' | 'forgot';
+  setAuthModalMode: (mode: 'login' | 'register' | 'forgot') => void;
   openLoginModal: () => void;
   openRegisterModal: () => void;
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
-  register: (email: string, password: string, displayName: string) => Promise<{ success: boolean; error?: string }>;
+  register: (
+    email: string,
+    password: string,
+    displayName: string,
+    phone?: string
+  ) => Promise<{ success: boolean; error?: string }>;
+  requestOtp: (
+    phone: string
+  ) => Promise<{ success: boolean; error?: string; cooldownSeconds?: number; devOtpPreview?: string }>;
+  verifyOtp: (
+    phone: string,
+    code: string,
+    displayName?: string
+  ) => Promise<{ success: boolean; error?: string }>;
+  forgotPassword: (
+    email: string
+  ) => Promise<{ success: boolean; error?: string; devResetPreview?: string }>;
+  resetPassword: (
+    email: string,
+    code: string,
+    newPassword: string
+  ) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
-  loginAsDemoAdmin: () => Promise<void>;
-  loginAsDemoCustomer: () => Promise<void>;
-  updateUserProfile: (data: Partial<UserProfile>) => Promise<void>;
+  updateUserProfile: (data: Partial<UserProfile>) => Promise<{ success: boolean; error?: string }>;
   addAddress: (address: Omit<Address, 'id'>) => Promise<void>;
+  updateAddress: (id: string, address: Partial<Omit<Address, 'id'>>) => Promise<void>;
   removeAddress: (id: string) => Promise<void>;
   setDefaultAddress: (id: string) => Promise<void>;
 }
@@ -34,53 +54,6 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const LOCAL_STORAGE_USER_KEY = 'grace_user_session';
-const LOCAL_STORAGE_USERS_DB_KEY = 'grace_registered_users';
-
-const DEMO_ADMIN: UserProfile = {
-  uid: 'admin-001',
-  email: 'admin@gracecosmetics.com',
-  displayName: 'Grace Admin',
-  role: 'admin',
-  phone: '+91 98765 43210',
-  createdAt: '2026-01-01T00:00:00.000Z',
-  addresses: [
-    {
-      id: 'addr-admin-1',
-      fullName: 'Grace Cosmetics Store Admin',
-      phone: '+91 98765 43210',
-      streetAddress: 'Grace Beauty Studio, Luxury Lane 14',
-      apartment: 'Suite 401',
-      city: 'Kochi',
-      state: 'Kerala',
-      postalCode: '682001',
-      country: 'India',
-      isDefault: true,
-    },
-  ],
-};
-
-const DEMO_CUSTOMER: UserProfile = {
-  uid: 'cust-101',
-  email: 'aisha.sharma@example.com',
-  displayName: 'Aisha Sharma',
-  role: 'customer',
-  phone: '+91 91234 56789',
-  createdAt: '2026-02-15T00:00:00.000Z',
-  addresses: [
-    {
-      id: 'addr-cust-1',
-      fullName: 'Aisha Sharma',
-      phone: '+91 91234 56789',
-      streetAddress: '702 Lotus Boulevard, Marine Drive',
-      apartment: 'Tower B, 7th Floor',
-      city: 'Kochi',
-      state: 'Kerala',
-      postalCode: '682011',
-      country: 'India',
-      isDefault: true,
-    },
-  ],
-};
 
 const mapApiAddress = (a: any): Address => ({
   id: String(a.id),
@@ -108,6 +81,8 @@ const mapApiUser = (u: any): UserProfile => ({
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserProfile | null>(() => {
     try {
+      const token = localStorage.getItem('grace_auth_token');
+      if (!token) return null;
       const saved = localStorage.getItem(LOCAL_STORAGE_USER_KEY);
       return saved ? JSON.parse(saved) : null;
     } catch {
@@ -117,7 +92,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
-  const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | 'forgot'>('login');
 
   useEffect(() => {
     if (user) {
@@ -127,7 +102,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [user]);
 
-  // Restore session from FastAPI JWT token or Firebase on mount
+  useEffect(() => {
+    const handleExpired = () => {
+      setUser(null);
+    };
+    window.addEventListener('grace:auth-expired', handleExpired);
+    return () => window.removeEventListener('grace:auth-expired', handleExpired);
+  }, []);
+
+  // Restore verified session from FastAPI JWT token (or Firebase if active)
   useEffect(() => {
     const token = localStorage.getItem('grace_auth_token');
     if (token) {
@@ -137,7 +120,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setUser(mapApiUser(remoteUser));
         })
         .catch(() => {
-          // Keep cached demo user if backend is offline
+          if (!localStorage.getItem('grace_auth_token')) {
+            setUser(null);
+          }
         })
         .finally(() => setIsLoading(false));
       return;
@@ -146,12 +131,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (isFirebaseConfigured && auth) {
       const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
         if (firebaseUser) {
-          const isAdminUser = firebaseUser.email?.toLowerCase().includes('admin');
           const profile: UserProfile = {
             uid: firebaseUser.uid,
             email: firebaseUser.email || '',
             displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Member',
-            role: isAdminUser ? 'admin' : 'customer',
+            role: 'customer',
             addresses: user?.addresses || [],
             createdAt: firebaseUser.metadata.creationTime || new Date().toISOString(),
           };
@@ -175,170 +159,137 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsAuthModalOpen(true);
   };
 
-  const getLocalUsers = (): UserProfile[] => {
-    try {
-      const data = localStorage.getItem(LOCAL_STORAGE_USERS_DB_KEY);
-      return data ? JSON.parse(data) : [DEMO_ADMIN, DEMO_CUSTOMER];
-    } catch {
-      return [DEMO_ADMIN, DEMO_CUSTOMER];
-    }
-  };
-
-  const saveLocalUsers = (users: UserProfile[]) => {
-    try {
-      localStorage.setItem(LOCAL_STORAGE_USERS_DB_KEY, JSON.stringify(users));
-    } catch (e) {
-      console.error('Failed to save users database', e);
-    }
-  };
-
   const login = async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
     setIsLoading(true);
-
-    // 1. Try FastAPI backend JWT login
     try {
       const res = await api.auth.login(email.trim(), password);
       if (res?.user) {
         setUser(mapApiUser(res.user));
         setIsAuthModalOpen(false);
-        setIsLoading(false);
         return { success: true };
       }
+      return { success: false, error: 'Authentication failed.' };
     } catch (err: any) {
-      const msg = String(err?.message || '');
-      if (msg.toLowerCase().includes('incorrect email or password')) {
-        setIsLoading(false);
-        return { success: false, error: msg };
+      if (isFirebaseConfigured && auth && err instanceof TypeError) {
+        try {
+          const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+          const loggedProfile: UserProfile = {
+            uid: cred.user.uid,
+            email: cred.user.email || '',
+            displayName: cred.user.displayName || email.split('@')[0],
+            role: 'customer',
+            addresses: [],
+            createdAt: new Date().toISOString(),
+          };
+          setUser(loggedProfile);
+          setIsAuthModalOpen(false);
+          return { success: true };
+        } catch (fbErr: any) {
+          return { success: false, error: fbErr.message || 'Failed to sign in.' };
+        }
       }
-      // Network error / offline -> fall through to Firebase / local demo
-    }
-
-    // 2. Try Firebase if active
-    if (isFirebaseConfigured && auth) {
-      try {
-        const cred = await signInWithEmailAndPassword(auth, email, password);
-        const isAdminUser = cred.user.email?.toLowerCase().includes('admin');
-        const loggedProfile: UserProfile = {
-          uid: cred.user.uid,
-          email: cred.user.email || '',
-          displayName: cred.user.displayName || email.split('@')[0],
-          role: isAdminUser ? 'admin' : 'customer',
-          addresses: [],
-          createdAt: new Date().toISOString(),
-        };
-        setUser(loggedProfile);
-        setIsAuthModalOpen(false);
-        setIsLoading(false);
-        return { success: true };
-      } catch (err: any) {
-        setIsLoading(false);
-        return { success: false, error: err.message || 'Failed to sign in' };
-      }
-    }
-
-    // 3. Offline local fallback
-    const users = getLocalUsers();
-    const cleanEmail = email.trim().toLowerCase();
-    const existing = users.find((u) => u.email.toLowerCase() === cleanEmail);
-
-    if (existing) {
-      setUser(existing);
-      setIsAuthModalOpen(false);
+      return { success: false, error: err?.message || 'Unable to verify credentials. Check server connection.' };
+    } finally {
       setIsLoading(false);
-      return { success: true };
     }
-
-    const newProfile: UserProfile = {
-      uid: 'user-' + Date.now(),
-      email: email.trim(),
-      displayName: email.split('@')[0],
-      role: cleanEmail.includes('admin') ? 'admin' : 'customer',
-      addresses: [],
-      createdAt: new Date().toISOString(),
-    };
-    saveLocalUsers([...users, newProfile]);
-    setUser(newProfile);
-    setIsAuthModalOpen(false);
-    setIsLoading(false);
-    return { success: true };
   };
 
   const register = async (
     email: string,
     password: string,
-    displayName: string
+    displayName: string,
+    phone?: string
   ): Promise<{ success: boolean; error?: string }> => {
     setIsLoading(true);
-
-    // 1. Try FastAPI backend registration
     try {
       const res = await api.auth.register({
         email: email.trim(),
         password,
         display_name: displayName.trim() || email.split('@')[0],
+        ...(phone?.trim() ? { phone: phone.trim() } : {}),
       });
       if (res?.user) {
         setUser(mapApiUser(res.user));
         setIsAuthModalOpen(false);
-        setIsLoading(false);
         return { success: true };
       }
+      return { success: false, error: 'Registration failed.' };
     } catch (err: any) {
-      const msg = String(err?.message || '');
-      if (msg.toLowerCase().includes('already exists')) {
-        setIsLoading(false);
-        return { success: false, error: msg };
+      if (isFirebaseConfigured && auth && err instanceof TypeError) {
+        try {
+          const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+          await updateFirebaseProfile(cred.user, { displayName: displayName.trim() });
+          const newProfile: UserProfile = {
+            uid: cred.user.uid,
+            email: cred.user.email || '',
+            displayName: displayName.trim(),
+            role: 'customer',
+            addresses: [],
+            createdAt: new Date().toISOString(),
+          };
+          setUser(newProfile);
+          setIsAuthModalOpen(false);
+          return { success: true };
+        } catch (fbErr: any) {
+          return { success: false, error: fbErr.message || 'Registration failed.' };
+        }
       }
-    }
-
-    // 2. Firebase fallback
-    if (isFirebaseConfigured && auth) {
-      try {
-        const cred = await createUserWithEmailAndPassword(auth, email, password);
-        await updateFirebaseProfile(cred.user, { displayName });
-        const newProfile: UserProfile = {
-          uid: cred.user.uid,
-          email: cred.user.email || '',
-          displayName,
-          role: email.toLowerCase().includes('admin') ? 'admin' : 'customer',
-          addresses: [],
-          createdAt: new Date().toISOString(),
-        };
-        setUser(newProfile);
-        setIsAuthModalOpen(false);
-        setIsLoading(false);
-        return { success: true };
-      } catch (err: any) {
-        setIsLoading(false);
-        return { success: false, error: err.message || 'Registration failed' };
-      }
-    }
-
-    // 3. Offline local fallback
-    const users = getLocalUsers();
-    const cleanEmail = email.trim().toLowerCase();
-    if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
+      return { success: false, error: err?.message || 'Registration failed.' };
+    } finally {
       setIsLoading(false);
-      return { success: false, error: 'An account with this email already exists.' };
     }
+  };
 
-    const newProfile: UserProfile = {
-      uid: 'user-' + Date.now(),
-      email: email.trim(),
-      displayName: displayName.trim() || email.split('@')[0],
-      role: cleanEmail.includes('admin') ? 'admin' : 'customer',
-      addresses: [],
-      createdAt: new Date().toISOString(),
-    };
-    saveLocalUsers([...users, newProfile]);
-    setUser(newProfile);
-    setIsAuthModalOpen(false);
-    setIsLoading(false);
-    return { success: true };
+  const requestOtp = async (phone: string) => {
+    try {
+      const res = await api.auth.requestOtp(phone);
+      return {
+        success: true,
+        cooldownSeconds: res.resend_cooldown_seconds || 60,
+        devOtpPreview: res.dev_otp_preview,
+      };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Could not send OTP.' };
+    }
+  };
+
+  const verifyOtp = async (phone: string, code: string, displayName?: string) => {
+    setIsLoading(true);
+    try {
+      const res = await api.auth.verifyOtp(phone, code, displayName);
+      if (res?.user) {
+        setUser(mapApiUser(res.user));
+        setIsAuthModalOpen(false);
+        return { success: true };
+      }
+      return { success: false, error: 'OTP verification failed.' };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Invalid or expired OTP.' };
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const forgotPassword = async (email: string) => {
+    try {
+      const res = await api.auth.forgotPassword(email.trim());
+      return { success: true, devResetPreview: res.dev_reset_preview };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Unable to process reset request.' };
+    }
+  };
+
+  const resetPassword = async (email: string, code: string, newPassword: string) => {
+    try {
+      await api.auth.resetPassword(email.trim(), code.trim(), newPassword);
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Password reset failed.' };
+    }
   };
 
   const logout = async (): Promise<void> => {
-    api.auth.logout();
+    await api.auth.logout();
     if (isFirebaseConfigured && auth) {
       try {
         await signOut(auth);
@@ -349,40 +300,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
   };
 
-  const loginAsDemoAdmin = async () => {
-    try {
-      const res = await api.auth.login('admin@gracecosmetics.com', 'admin123');
-      if (res?.user) {
-        setUser(mapApiUser(res.user));
-        setIsAuthModalOpen(false);
-        return;
-      }
-    } catch {
-      // Offline fallback
-    }
-    setUser(DEMO_ADMIN);
-    setIsAuthModalOpen(false);
-  };
-
-  const loginAsDemoCustomer = async () => {
-    try {
-      const res = await api.auth.login('aisha.sharma@example.com', 'customer123');
-      if (res?.user) {
-        setUser(mapApiUser(res.user));
-        setIsAuthModalOpen(false);
-        return;
-      }
-    } catch {
-      // Offline fallback
-    }
-    setUser(DEMO_CUSTOMER);
-    setIsAuthModalOpen(false);
-  };
-
-  const updateUserProfile = async (data: Partial<UserProfile>) => {
-    if (!user) return;
-    const updated = { ...user, ...data };
-    setUser(updated);
+  const updateUserProfile = async (
+    data: Partial<UserProfile>
+  ): Promise<{ success: boolean; error?: string }> => {
+    if (!user) return { success: false, error: 'Not signed in' };
 
     const token = localStorage.getItem('grace_auth_token');
     if (token && (data.displayName !== undefined || data.phone !== undefined)) {
@@ -392,74 +313,64 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           phone: data.phone,
         });
         setUser(mapApiUser(res));
-      } catch {
-        // Keep optimistic local update
+        return { success: true };
+      } catch (err: any) {
+        return { success: false, error: err?.message || 'Failed to update profile.' };
       }
     }
 
-    const users = getLocalUsers();
-    const idx = users.findIndex((u) => u.uid === user.uid);
-    if (idx !== -1) {
-      users[idx] = updated;
-      saveLocalUsers(users);
-    }
+    setUser({ ...user, ...data });
+    return { success: true };
   };
 
   const addAddress = async (addressData: Omit<Address, 'id'>) => {
     if (!user) return;
-
-    const token = localStorage.getItem('grace_auth_token');
-    if (token) {
-      try {
-        const created = await api.auth.addAddress({
-          full_name: addressData.fullName,
-          phone: addressData.phone,
-          street_address: addressData.streetAddress,
-          apartment: addressData.apartment,
-          city: addressData.city,
-          state: addressData.state,
-          postal_code: addressData.postalCode,
-          country: addressData.country,
-          is_default: user.addresses.length === 0 ? true : Boolean(addressData.isDefault),
-        });
-        const mapped = mapApiAddress(created);
-        let updatedAddresses = [...user.addresses];
-        if (mapped.isDefault) {
-          updatedAddresses = updatedAddresses.map((a) => ({ ...a, isDefault: false }));
-        }
-        updatedAddresses.push(mapped);
-        setUser({ ...user, addresses: updatedAddresses });
-        return;
-      } catch {
-        // Offline fallback
-      }
-    }
-
-    const newAddress: Address = {
-      ...addressData,
-      id: 'addr-' + Date.now(),
-      isDefault: user.addresses.length === 0 ? true : Boolean(addressData.isDefault),
-    };
-
+    const created = await api.auth.addAddress({
+      full_name: addressData.fullName,
+      phone: addressData.phone,
+      street_address: addressData.streetAddress,
+      apartment: addressData.apartment,
+      city: addressData.city,
+      state: addressData.state,
+      postal_code: addressData.postalCode,
+      country: addressData.country,
+      is_default: user.addresses.length === 0 ? true : Boolean(addressData.isDefault),
+    });
+    const mapped = mapApiAddress(created);
     let updatedAddresses = [...user.addresses];
-    if (newAddress.isDefault) {
+    if (mapped.isDefault) {
       updatedAddresses = updatedAddresses.map((a) => ({ ...a, isDefault: false }));
     }
-    updatedAddresses.push(newAddress);
+    updatedAddresses.push(mapped);
+    setUser({ ...user, addresses: updatedAddresses });
+  };
 
-    await updateUserProfile({ addresses: updatedAddresses });
+  const updateAddress = async (id: string, addressData: Partial<Omit<Address, 'id'>>) => {
+    if (!user) return;
+    const payload: any = {};
+    if (addressData.fullName !== undefined) payload.full_name = addressData.fullName;
+    if (addressData.phone !== undefined) payload.phone = addressData.phone;
+    if (addressData.streetAddress !== undefined) payload.street_address = addressData.streetAddress;
+    if (addressData.apartment !== undefined) payload.apartment = addressData.apartment;
+    if (addressData.city !== undefined) payload.city = addressData.city;
+    if (addressData.state !== undefined) payload.state = addressData.state;
+    if (addressData.postalCode !== undefined) payload.postal_code = addressData.postalCode;
+    if (addressData.country !== undefined) payload.country = addressData.country;
+    if (addressData.isDefault !== undefined) payload.is_default = addressData.isDefault;
+
+    const updated = mapApiAddress(await api.auth.updateAddress(id, payload));
+    setUser({
+      ...user,
+      addresses: user.addresses.map((a) => {
+        if (a.id === id) return updated;
+        return updated.isDefault ? { ...a, isDefault: false } : a;
+      }),
+    });
   };
 
   const removeAddress = async (id: string) => {
     if (!user) return;
-    const token = localStorage.getItem('grace_auth_token');
-    if (token) {
-      try {
-        await api.auth.deleteAddress(id);
-      } catch {
-        // Offline fallback
-      }
-    }
+    await api.auth.deleteAddress(id);
     const filtered = user.addresses.filter((a) => a.id !== id);
     if (filtered.length > 0 && !filtered.some((a) => a.isDefault)) {
       filtered[0].isDefault = true;
@@ -469,14 +380,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const setDefaultAddress = async (id: string) => {
     if (!user) return;
-    const token = localStorage.getItem('grace_auth_token');
-    if (token) {
-      try {
-        await api.auth.setDefaultAddress(id);
-      } catch {
-        // Offline fallback
-      }
-    }
+    await api.auth.setDefaultAddress(id);
     const updated = user.addresses.map((a) => ({
       ...a,
       isDefault: a.id === id,
@@ -500,11 +404,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         openRegisterModal,
         login,
         register,
+        requestOtp,
+        verifyOtp,
+        forgotPassword,
+        resetPassword,
         logout,
-        loginAsDemoAdmin,
-        loginAsDemoCustomer,
         updateUserProfile,
         addAddress,
+        updateAddress,
         removeAddress,
         setDefaultAddress,
       }}

@@ -3,6 +3,7 @@ import { Heart, ShoppingCart, Star } from 'lucide-react';
 import { Product } from '../../types';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
+import { useCurrency } from '../../context/CurrencyContext';
 
 interface StoreProductCardProps {
   product: Product;
@@ -15,6 +16,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
 }) => {
   const { addToCart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
+  const { formatPrice } = useCurrency();
   const inWishlist = isInWishlist(product.id);
 
   const hasDiscount =
@@ -103,11 +105,11 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
           {/* Price */}
           <div className="flex items-baseline space-x-1.5 pt-0.5">
             <span className="text-sm font-bold text-[#111827]">
-              ${product.price.toFixed(2).replace(/\.00$/, '')}
+              {formatPrice(product.price)}
             </span>
             {hasDiscount && (
               <span className="text-[11px] text-gray-400 line-through">
-                ${product.originalPrice!.toFixed(2).replace(/\.00$/, '')}
+                {formatPrice(product.originalPrice!)}
               </span>
             )}
           </div>

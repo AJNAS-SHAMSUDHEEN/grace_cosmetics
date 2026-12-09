@@ -54,3 +54,38 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def ensure_schema_columns(target_engine=None) -> None:
+    """Safely add newly introduced columns on existing databases without dropping data."""
+    eng = target_engine or engine
+    migrations = [
+        ("orders", "tax_amount", "FLOAT DEFAULT 0.0"),
+        ("orders", "currency_code", "VARCHAR DEFAULT 'USD'"),
+        ("orders", "exchange_rate", "FLOAT DEFAULT 1.0"),
+        ("orders", "idempotency_key", "VARCHAR"),
+        ("orders", "courier_name", "VARCHAR"),
+        ("orders", "tracking_number", "VARCHAR"),
+        ("orders", "tracking_url", "VARCHAR"),
+        ("orders", "refund_status", "VARCHAR"),
+        ("orders", "refund_amount", "FLOAT DEFAULT 0.0"),
+        ("orders", "stock_reserved_until", "DATETIME"),
+        ("coupons", "expires_at", "DATETIME"),
+        ("coupons", "usage_limit", "INTEGER"),
+        ("coupons", "used_count", "INTEGER DEFAULT 0"),
+        ("products", "variants", "TEXT DEFAULT '[]'"),
+        ("products", "brand", "VARCHAR DEFAULT ''"),
+        ("products", "product_details", "TEXT DEFAULT ''"),
+    ]
+    from sqlalchemy import inspect
+
+    inspector = inspect(eng)
+    existing_tables = set(inspector.get_table_names())
+    with eng.begin() as conn:
+        for table_name, col_name, col_sql in migrations:
+            if table_name not in existing_tables:
+                continue
+            existing_cols = {c["name"] for c in inspector.get_columns(table_name)}
+            if col_name not in existing_cols:
+                conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_sql}"))
+

@@ -2,6 +2,7 @@ import React from 'react';
 import { X, Trash2, ShoppingBag, Heart, ArrowRight } from 'lucide-react';
 import { useWishlist } from '../../context/WishlistContext';
 import { useCart } from '../../context/CartContext';
+import { useCurrency } from '../../context/CurrencyContext';
 
 interface WishlistDrawerProps {
   onOpenProductDetail: (productId: string) => void;
@@ -14,6 +15,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
 }) => {
   const { wishlistProducts, toggleWishlist, isWishlistOpen, setIsWishlistOpen, clearWishlist } = useWishlist();
   const { addToCart } = useCart();
+  const { formatPrice } = useCurrency();
 
   if (!isWishlistOpen) return null;
 
@@ -109,7 +111,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
 
                     <div className="flex items-center justify-between mt-2 pt-2 border-t border-[#EFEBF7]">
                       <span className="text-sm font-bold text-[#1A1A1A]">
-                        ${product.price}
+                        {formatPrice(product.price)}
                       </span>
                       <button
                         onClick={() => addToCart(product, 1)}

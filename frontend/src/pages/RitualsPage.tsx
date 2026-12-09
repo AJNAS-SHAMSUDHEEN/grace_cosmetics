@@ -4,11 +4,13 @@ import { PRODUCTS } from '../data/products';
 import { Star, ShoppingBag, ArrowRight, Check, Sparkles, Sun, Moon, Droplet, Shield, Clock, Heart } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
+import { useCurrency } from '../context/CurrencyContext';
 
 export const RitualsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { addToCart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
+  const { formatPrice } = useCurrency();
 
   const stepParam = searchParams.get('step') || '01';
   const [activeStep, setActiveStep] = useState<string>(stepParam);
@@ -250,7 +252,7 @@ export const RitualsPage: React.FC = () => {
                   </p>
                 </div>
                 <div className="pt-3 mt-2 border-t border-[#F2EDFA] flex items-center justify-between">
-                  <span className="text-base sm:text-lg font-bold text-[#1A1A1A]">${product.price.toFixed(2)}</span>
+                  <span className="text-base sm:text-lg font-bold text-[#1A1A1A]">{formatPrice(product.price)}</span>
                   <div className="flex items-center space-x-1.5">
                     <Link
                       to={`/product/${product.id}`}
@@ -289,8 +291,8 @@ export const RitualsPage: React.FC = () => {
         <div className="text-left md:text-right shrink-0">
           <div className="mb-3">
             <span className="text-xs text-[#D8CEF0] block">Special Ritual Bundle</span>
-            <span className="text-3xl font-bold text-white">$275.00</span>
-            <span className="text-sm text-gray-400 line-through ml-2">$345.00</span>
+            <span className="text-3xl font-bold text-white">{formatPrice(275)}</span>
+            <span className="text-sm text-gray-400 line-through ml-2">{formatPrice(345)}</span>
           </div>
           <button
             onClick={handleAddFullRoutine}

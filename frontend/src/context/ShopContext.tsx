@@ -33,8 +33,15 @@ interface ShopContextType {
     paymentStatus: PaymentStatus;
     couponCode?: string;
     notes?: string;
+    currencyCode?: string;
+    idempotencyKey?: string;
   }) => Promise<Order>;
-  updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
+  updateOrderStatus: (
+    orderId: string,
+    status: OrderStatus,
+    tracking?: { courier_name?: string; tracking_number?: string; tracking_url?: string }
+  ) => Promise<void>;
+  cancelOrder: (orderId: string) => Promise<Order>;
   getUserOrders: (userId?: string, email?: string) => Order[];
   getOrderById: (orderId: string) => Order | undefined;
   // Coupon actions
@@ -121,6 +128,7 @@ const INITIAL_DEMO_ORDERS: Order[] = [
 // Snake_case (FastAPI) -> CamelCase (React) Mappers
 const mapApiProduct = (p: any): Product => ({
   id: String(p.id),
+  brand: p.brand || '',
   name: p.name,
   subTitle: p.sub_title ?? p.subTitle ?? '',
   category: p.category || 'Skincare',
@@ -140,12 +148,25 @@ const mapApiProduct = (p: any): Product => ({
   usageDirections: p.usage_directions ?? p.usageDirections ?? '',
   skinType: Array.isArray(p.skin_type) ? p.skin_type : p.skinType || ['All Skin Types'],
   texture: p.texture || '',
+  productDetails: p.product_details ?? p.productDetails ?? '',
   inStock: p.in_stock ?? p.inStock ?? true,
   stockCount: Number(p.stock_count ?? p.stockCount ?? 50),
+  variants: Array.isArray(p.variants)
+    ? p.variants.map((v: any) => ({
+      label: String(v.label || ''),
+      price: Number(v.price ?? p.price ?? 0),
+      originalPrice:
+        v.original_price !== undefined && v.original_price !== null
+          ? Number(v.original_price)
+          : v.originalPrice,
+      stockCount: Number(v.stock_count ?? v.stockCount ?? 0),
+    }))
+    : [],
 });
 
 const toApiProductPayload = (p: Partial<Product>) => {
   const payload: Record<string, unknown> = {};
+  if (p.brand !== undefined) payload.brand = p.brand;
   if (p.name !== undefined) payload.name = p.name;
   if (p.subTitle !== undefined) payload.sub_title = p.subTitle;
   if (p.category !== undefined) payload.category = p.category;
@@ -165,8 +186,17 @@ const toApiProductPayload = (p: Partial<Product>) => {
   if (p.usageDirections !== undefined) payload.usage_directions = p.usageDirections;
   if (p.skinType !== undefined) payload.skin_type = p.skinType;
   if (p.texture !== undefined) payload.texture = p.texture;
+  if (p.productDetails !== undefined) payload.product_details = p.productDetails;
   if (p.inStock !== undefined) payload.in_stock = p.inStock;
   if (p.stockCount !== undefined) payload.stock_count = p.stockCount;
+  if (p.variants !== undefined) {
+    payload.variants = p.variants.map((v) => ({
+      label: v.label,
+      price: v.price,
+      ...(v.originalPrice !== undefined ? { original_price: v.originalPrice } : {}),
+      stock_count: v.stockCount,
+    }));
+  }
   return payload;
 };
 
@@ -182,12 +212,20 @@ const mapApiOrder = (o: any): Order => ({
   subtotal: Number(o.subtotal ?? 0),
   shippingFee: Number(o.shipping_fee ?? o.shippingFee ?? 0),
   discount: Number(o.discount ?? 0),
+  taxAmount: Number(o.tax_amount ?? o.taxAmount ?? 0),
   total: Number(o.total ?? 0),
+  currencyCode: o.currency_code || o.currencyCode || 'USD',
+  exchangeRate: Number(o.exchange_rate ?? o.exchangeRate ?? 1),
   paymentMethod: (o.payment_method || o.paymentMethod || 'card_test') as PaymentMethod,
   paymentStatus: (o.payment_status || o.paymentStatus || 'pending') as PaymentStatus,
-  orderStatus: (o.order_status || o.orderStatus || 'processing') as OrderStatus,
+  orderStatus: (o.order_status || o.orderStatus || 'pending') as OrderStatus,
   couponCode: o.coupon_code ?? o.couponCode,
   notes: o.notes,
+  courierName: o.courier_name ?? o.courierName,
+  trackingNumber: o.tracking_number ?? o.trackingNumber,
+  trackingUrl: o.tracking_url ?? o.trackingUrl,
+  refundStatus: o.refund_status ?? o.refundStatus,
+  refundAmount: Number(o.refund_amount ?? o.refundAmount ?? 0),
   createdAt: o.created_at || o.createdAt || new Date().toISOString(),
   updatedAt: o.updated_at || o.updatedAt || new Date().toISOString(),
   estimatedDelivery: o.estimated_delivery || o.estimatedDelivery || '3-5 Business Days',
@@ -199,6 +237,9 @@ const mapApiCoupon = (c: any): Coupon => ({
   minOrder: Number(c.min_order ?? c.minOrder ?? 0),
   description: c.description || '',
   isActive: Boolean(c.is_active ?? c.isActive ?? true),
+  expiresAt: c.expires_at ?? c.expiresAt ?? undefined,
+  usageLimit: c.usage_limit ?? c.usageLimit ?? undefined,
+  usedCount: Number(c.used_count ?? c.usedCount ?? 0),
 });
 
 export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -463,6 +504,8 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     paymentStatus: PaymentStatus;
     couponCode?: string;
     notes?: string;
+    currencyCode?: string;
+    idempotencyKey?: string;
   }): Promise<Order> => {
     try {
       const created = await api.orders.place({
@@ -470,21 +513,26 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         customer_email: data.customerEmail,
         customer_phone: data.customerPhone,
         shipping_address: data.shippingAddress,
-        items: data.items,
-        subtotal: data.subtotal,
-        shipping_fee: data.shippingFee,
-        discount: data.discount,
-        total: data.total,
+        items: data.items.map((it) => ({
+          product_id: it.product.id,
+          quantity: it.quantity,
+          selectedVolume: it.selectedVolume,
+        })),
         payment_method: data.paymentMethod,
-        payment_status: data.paymentStatus,
         coupon_code: data.couponCode,
         notes: data.notes,
+        currency_code: data.currencyCode || 'USD',
+        idempotency_key: data.idempotencyKey,
       });
       const mapped = mapApiOrder(created);
       setOrders((prev) => [mapped, ...prev]);
+      refreshProducts().catch(() => { });
       return mapped;
-    } catch {
-      // Offline fallback
+    } catch (err: any) {
+      // Only use offline fallback if network is unreachable (TypeError), never bypass server validation/stock errors
+      if (!(err instanceof TypeError)) {
+        throw err;
+      }
     }
 
     const randomSuffix = Math.floor(10000 + Math.random() * 90000);
@@ -534,17 +582,35 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return newOrder;
   };
 
-  const updateOrderStatus = async (orderId: string, status: OrderStatus): Promise<void> => {
+  const updateOrderStatus = async (
+    orderId: string,
+    status: OrderStatus,
+    tracking?: { courier_name?: string; tracking_number?: string; tracking_url?: string }
+  ): Promise<void> => {
     const updatedAt = new Date().toISOString();
     setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, orderStatus: status, updatedAt } : o))
+      prev.map((o) =>
+        o.id === orderId
+          ? {
+            ...o,
+            orderStatus: status,
+            ...(tracking?.courier_name !== undefined ? { courierName: tracking.courier_name } : {}),
+            ...(tracking?.tracking_number !== undefined ? { trackingNumber: tracking.tracking_number } : {}),
+            ...(tracking?.tracking_url !== undefined ? { trackingUrl: tracking.tracking_url } : {}),
+            updatedAt,
+          }
+          : o
+      )
     );
 
     if (/^\d+$/.test(String(orderId))) {
       try {
-        await api.orders.updateStatus(Number(orderId), status);
-      } catch {
-        // Offline fallback
+        const res = await api.orders.updateStatus(Number(orderId), status, tracking);
+        const mapped = mapApiOrder(res);
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? mapped : o)));
+        if (status === 'cancelled') refreshProducts().catch(() => { });
+      } catch (err) {
+        if (!(err instanceof TypeError)) throw err;
       }
     }
 
@@ -556,6 +622,14 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.warn('Failed to update status in Firestore:', e);
       }
     }
+  };
+
+  const cancelOrder = async (orderId: string): Promise<Order> => {
+    const res = await api.orders.cancel(Number(orderId));
+    const mapped = mapApiOrder(res);
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? mapped : o)));
+    refreshProducts().catch(() => { });
+    return mapped;
   };
 
   const getUserOrders = (userId?: string, email?: string): Order[] => {
@@ -600,13 +674,17 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const addCoupon = async (coupon: Coupon) => {
     setCoupons((prev) => [...prev, coupon]);
     try {
-      await api.coupons.create({
+      const created = await api.coupons.create({
         code: coupon.code,
         discount_percent: coupon.discountPercent,
         min_order: coupon.minOrder,
         description: coupon.description,
         is_active: coupon.isActive,
+        ...(coupon.expiresAt ? { expires_at: coupon.expiresAt } : {}),
+        ...(coupon.usageLimit ? { usage_limit: coupon.usageLimit } : {}),
       });
+      const mapped = mapApiCoupon(created);
+      setCoupons((prev) => prev.map((c) => (c.code === mapped.code ? mapped : c)));
     } catch {
       // Offline fallback
     }
@@ -647,6 +725,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         toggleStock,
         placeOrder,
         updateOrderStatus,
+        cancelOrder,
         getUserOrders,
         getOrderById,
         applyCoupon,
